@@ -6,7 +6,7 @@ Cross-platform desktop implementation for Windows and Linux.
 
 - **M0 — core extraction:** implemented. Protocol-parity validation is still outstanding; sanitized golden Photon packet fixtures and replay comparisons against Android are required before claiming parity.
 - **M1 — Linux capture:** foundational prototype implemented. It includes TUN device primitives, a systemd user-scope launcher, cgroup-v2 process inspection, PID membership revalidation, and a pure cgroup-scoped nftables/policy-routing plan generator.
-- **M1.3 — Debian-family preflight:** read-only capability detection is implemented as the first increment. It checks cgroup v2, TUN, nftables cgroup matching, and iproute2 without relying on distribution names or modifying host networking.
+- **M1.3 — Debian-family preflight:** read-only capability detection and collision inventory/allocation are implemented. They inspect cgroup v2, TUN, nftables cgroup matching, iproute2, interfaces, route tables, rule priorities and fwmark selectors without modifying host networking.
 - **Not ready for live capture:** no privileged transaction engine, route installation, bidirectional UDP relay, packet reinjection pipeline, or end-to-end connectivity validation is included yet. Do not manually apply the generated routing plan.
 
 See [M1 Linux capture notes](capture/LINUX_M1.md) and [M1.3 preflight notes](capture/LINUX_M1_3.md) for implementation details and limitations.
@@ -41,7 +41,7 @@ The runtime protocol dependency is PyCryptodome. PySide6 is an optional extra an
 
 ## Test coverage and limitations
 
-The current test suite includes baseline core smoke/regression tests and unit tests for Linux UDP packet decoding, malformed/truncated packet rejection, IPv4 fragment rejection, systemd-scope input and cgroup membership handling, process inspection, PID revalidation, routing-plan generation, and read-only Linux preflight checks.
+The current test suite includes baseline core smoke/regression tests and unit tests for Linux UDP packet decoding, malformed/truncated packet rejection, IPv4 fragment rejection, systemd-scope input and cgroup membership handling, process inspection, PID revalidation, routing-plan generation, read-only capability preflight, resource inventory parsing, mark-mask collision detection, and allocation behavior.
 
 Tests are configured in GitHub Actions for Python 3.11 and 3.12. A passing CI run for this branch has not yet been verified; run the workflow or `python -m pytest` locally before treating it as validated.
 
@@ -49,7 +49,7 @@ Tests are configured in GitHub Actions for Python 3.11 and 3.12. A passing CI ru
 
 ## Next milestones
 
-1. Complete the privileged Linux transaction engine with collision checks, ownership tracking, transactional setup, safe rollback and stale-state recovery.
+1. Complete the privileged Linux transaction engine with locking, fresh collision checks, ownership tracking, transactional setup, safe rollback and stale-state recovery.
 2. Verify the actual Albion game process (not just the launcher) remains in the selected scope before routing is enabled.
 3. Implement bidirectional UDP relay and TUN reinjection, with safe pass-through for unsupported and non-Photon traffic.
 4. Add connectivity, failure-recovery, and cleanup tests across Debian-family distributions.
