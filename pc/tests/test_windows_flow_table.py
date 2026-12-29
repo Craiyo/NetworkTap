@@ -75,3 +75,24 @@ def test_invalid_process_and_protocol_rejected():
         pass
     else:
         raise AssertionError("unsupported protocol accepted")
+
+
+
+def test_active_packet_refreshes_idle_expiry():
+    now = [0.0]
+    table = ProcessFlowTable(ttl_seconds=5, clock=lambda: now[0])
+    args = dict(
+        protocol=17, local_address="192.0.2.1", local_port=1000,
+        remote_address="198.51.100.2", remote_port=2000,
+    )
+    table.add_flow(**args, process_id=9)
+    now[0] = 4.0
+    assert table.process_for_packet(
+        protocol=17, source_address="192.0.2.1", source_port=1000,
+        destination_address="198.51.100.2", destination_port=2000,
+    ) == 9
+    now[0] = 8.0
+    assert table.process_for_packet(
+        protocol=17, source_address="192.0.2.1", source_port=1000,
+        destination_address="198.51.100.2", destination_port=2000,
+    ) == 9
