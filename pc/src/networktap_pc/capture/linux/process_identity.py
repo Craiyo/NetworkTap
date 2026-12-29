@@ -11,7 +11,6 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import select
-import stat
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +19,7 @@ class ProcessIdentity:
     owner_uid: int
     start_ticks: int
     cgroup_path: str
+    executable: str
 
 
 def _read_proc_stat(path: Path) -> tuple[int, int]:
@@ -91,10 +91,7 @@ def inspect_process_identity(
     owner_uid = _read_effective_uid(proc / "status")
     if owner_uid != expected_uid:
         raise PermissionError("target process does not belong to the requesting UID")
-    cgroup_path, _ = _read_unified_cgroup(
-        proc / "cgroup", cgroup_root=Path(cgroup_root),
-    )
-    return ProcessIdentity(pid, owner_uid, start_ticks, cgroup_path)
+    cgroup_path, _ = _read_unified_cgroup(\n        proc / "cgroup", cgroup_root=Path(cgroup_root),\n    )\n    executable = os.readlink(proc / "exe")\n    if not executable.startswith("/") or executable.endswith(" (deleted)"):\n        raise ValueError("target executable path is unavailable or deleted")\n    return ProcessIdentity(pid, owner_uid, start_ticks, cgroup_path, executable)
 
 
 class PidfdProcess:
