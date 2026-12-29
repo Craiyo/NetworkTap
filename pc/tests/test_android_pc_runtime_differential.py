@@ -222,8 +222,7 @@ def test_android_and_pc_split_dh_reject_malformed_fragment_identically() -> None
         direction="client_to_upstream", payload=packet
     )
 
-    assert android_result == pc_result
-    assert android_session.finalize() == pc_session.finalize()
+    assert (\n        android_result.payload,\n        android_result.rewritten,\n        android_result.event,\n        android_result.delayed,\n        android_result.extra_payloads,\n        android_result.additional_events,\n        android_result.transport_stream_lost,\n    ) == (\n        pc_result.payload,\n        pc_result.rewritten,\n        pc_result.event,\n        pc_result.delayed,\n        pc_result.extra_payloads,\n        pc_result.additional_events,\n        pc_result.transport_stream_lost,\n    )\n    assert android_session.finalize() == pc_session.finalize()
 
 
 def test_android_and_pc_relay_processor_match_unknown_payload_passthrough() -> None:
