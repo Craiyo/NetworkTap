@@ -7,7 +7,8 @@ Cross-platform desktop implementation for Windows and Linux.
 - **M0 — core extraction:** implemented. Protocol-parity validation is still outstanding; sanitized golden Photon packet fixtures and replay comparisons against Android are required before claiming parity.
 - **M1 — Linux capture:** foundational prototype remains on the separate `m1.3/debian-capability-preflight` branch. Linux development is paused; this Windows branch does not alter it.
 - **Windows M1 — observation prototype:** added a bounded FLOW-to-NETWORK UDP attribution table, conservative 5-tuple parser, and a PyDivert SNIFF-mode monitor. It is not yet a production capture or relay.
-- **P1 — radar domain port:** implemented desktop `RadarState`, `RadarDomainRouter`, bounded catalog parsing, and Android-vs-PC differential tests covering entity lifecycles, resource batches/depletion, player health/equipment/mount/item power, removals, reference cleanup, TTL boundaries, capacity, malformed input, snapshots, and catalog validation. The Android transport adapter and Android packaging are not copied.
+- **P1 — radar domain port:** implemented desktop `RadarState`, `RadarDomainRouter`, bounded catalog parsing, and Android-vs-PC differential tests covering entity lifecycles, resource batches/depletion, player health/equipment/mount/item power, removals, reference cleanup, TTL boundaries, capacity, malformed input, snapshots, and catalog validation.
+- **P2 — catalog/assets:** added a desktop asset store, manifest validation and SHA-256 verification, source-tree discovery, deterministic asset staging, and wheel package-data rules. Android assets remain the authoritative source and are not modified.
 - **Not ready for live capture:** no privileged setup helper, route installation, bidirectional UDP relay, packet reinjection pipeline, or end-to-end connectivity validation is included yet. Do not manually apply the generated routing plan.
 
 See [Windows M1 notes](capture/WINDOWS_M1.md) for the current Windows scope and limitations. Linux work is documented in the separate Linux branch.
@@ -21,9 +22,24 @@ The PC package contains an independent copy of the protocol/relay core under `sr
 - Relay processing and decrypted event bridge.
 - Radar event definitions, product event routing, and trusted player-position validation.
 
-The Android `mobile_core.py` transport adapter is intentionally not copied. Its platform-neutral radar state and domain-routing semantics are being ported into the desktop core, with the `marker_snapshot_v1` schema retained as a compatibility boundary. Catalog assets and desktop asset loading are a separate P2 milestone.
+The Android `mobile_core.py` transport adapter is intentionally not copied. Its platform-neutral radar state and domain-routing semantics are ported into the desktop core, with the `marker_snapshot_v1` schema retained as a compatibility boundary.
 
-See [core extraction provenance](CORE_UPSTREAM.md) for source mapping and synchronization rules.
+## Radar catalog and assets
+
+The authoritative source is `android/resources/assets/phone_radar/`. It contains the catalog, a SHA-256 asset manifest, map images, item images, mob images, and marker icons. The desktop loader is `networktap_pc.assets.RadarAssetStore`.
+
+For a desktop package build, stage the verified assets into the Python package first:
+
+```bash
+python tools/stage_assets.py
+python -m pip wheel . --no-deps --wheel-dir dist
+```
+
+The staging tool verifies every source file against `phone-radar-assets.json` before copying it. It writes only to `pc/src/networktap_pc/assets/phone_radar/`; it never changes the Android source tree. Generated staged assets are ignored by Git to avoid maintaining a second committed copy.
+
+At runtime, the asset store checks (in order) `NETWORKTAP_ASSET_DIR`, installed package data, PyInstaller's extraction directory, and the Android source tree in a development checkout. The catalog is schema-validated by the existing radar-domain parser. Individual asset files can be checked with `verify_asset()`; `verify_all()` performs a full integrity scan and is intended for diagnostics/build validation, not every application startup.
+
+A future PyInstaller build must include the staged `networktap_pc/assets/phone_radar` package data. No frozen Windows installer or executable is claimed by this milestone.
 
 ## Install and test
 
@@ -42,7 +58,7 @@ The runtime protocol dependency is PyCryptodome. PySide6 is an optional extra an
 
 ## Test coverage and limitations
 
-The current test suite includes Photon core regression tests, Android-vs-PC source/runtime differential tests, radar-domain snapshot and catalog differential tests, and Windows process-flow attribution, packet parsing, monitor, and process-identity tests. Linux capture tests remain on the paused Linux branch.
+The current test suite includes Photon core regression tests, Android-vs-PC source/runtime differential tests, radar-domain snapshot and catalog differential tests, asset manifest/path/integrity tests, and Windows process-flow attribution, packet parsing, monitor, and process-identity tests. Linux capture tests remain on the paused Linux branch.
 
 Tests are configured in GitHub Actions for Python 3.11 and 3.12, plus a Windows-specific job. Check the latest workflow run before treating new changes as validated.
 
@@ -50,12 +66,11 @@ Tests are configured in GitHub Actions for Python 3.11 and 3.12, plus a Windows-
 
 ## Next milestones
 
-1. Port and package the catalog and map/icon assets for Windows (P2).
-2. Narrow Windows NETWORK observation to FLOW-attributed 5-tuples so unrelated UDP is not unnecessarily observed.
-3. Add actual Albion executable identity and process-lifetime validation before accepting a selected PID.
-4. Connect attributed UDP packets to the existing Photon processing core and implement a safe bidirectional relay.
-5. Add Windows integration tests using a real Albion client, including unrelated-process connectivity checks.
-6. Complete the PySide6 controller/UI and Windows packaging.
-7. Complete M0 protocol-parity fixtures and replay tests.
+1. Narrow Windows NETWORK observation to FLOW-attributed 5-tuples so unrelated UDP is not unnecessarily observed.
+2. Add actual Albion executable identity and process-lifetime validation before accepting a selected PID.
+3. Connect attributed UDP packets to the existing Photon processing core and implement a safe bidirectional relay.
+4. Add Windows integration tests using a real Albion client, including unrelated-process connectivity checks.
+5. Complete the PySide6 controller/UI and Windows packaging.
+6. Complete M0 protocol-parity fixtures and replay tests.
 
 See [architecture](ARCHITECTURE.md) for the cross-platform capture and relay design.
