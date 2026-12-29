@@ -243,7 +243,13 @@ class WindowsUdpFlowMonitor:
                         self._open_network_flow(key)
                     elif event_type == FLOW_DELETED:
                         self._close_network_flow(key)
-                except (AttributeError, TypeError, ValueError, OSError):
+                except (AttributeError, TypeError, ValueError):
+                    continue
+                except OSError as exc:
+                    self._report_error(exc)
+                    continue
+                except Exception as exc:
+                    self._report_error(exc)
                     continue
         except BaseException as exc:
             self._report_error(exc)
