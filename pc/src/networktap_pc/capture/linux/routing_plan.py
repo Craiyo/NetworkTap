@@ -9,7 +9,6 @@ before this plan can be used for live traffic.
 
 from dataclasses import dataclass
 from pathlib import PurePosixPath
-import ipaddress
 import re
 
 
