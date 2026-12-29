@@ -1,0 +1,145 @@
+# Third-Party Notices
+
+## OpenRadar-Derived Portions
+
+Portions of ASS-Radar are derived from OpenRadar and remain subject to the following MIT License.
+
+Upstream: https://github.com/Nouuu/Albion-Online-OpenRadar
+
+MIT License
+
+Copyright (c) 2025 Nouuu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## ao-data Albion Binary Dumps
+
+The compact runtime catalogs under `assets/data` are derived from the pinned ao-data Albion binary dump snapshot:
+https://github.com/ao-data/ao-bin-dumps/tree/5cf2e8e9b7021f98683181fa5b0e3c64575978e4
+
+The upstream repository does not declare a license at this revision. The game-derived rights statement below applies.
+
+## Nightwatch-Radar Item Wire Catalog
+
+`assets/data/items_EN.txt` is derived from the Nightwatch-Radar helper catalog:
+https://github.com/Jung1330/Nightwatch-Radar/tree/872cd8a4cfe8394cae89e4febd4736fef2e89e31
+
+Nightwatch-Radar is licensed under the MIT License.
+
+Copyright (c) 2026 Jung1330
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Runtime Dependencies And Game Assets
+
+### Android Phone Radar prototype asset boundary
+
+The Android Phone Radar build stages a frozen local-prototype subset of 693 Albion map images, 139 resource or object
+icons, 580 referenced mob avatars, and 8,084 item icons from this repository. Those images are game-derived material
+for which this repository does not claim a redistribution grant. A public APK containing them must not be published or
+redistributed unless the required rights are confirmed or the images are replaced with owned, redistributable artwork.
+The checked-in allowlist and generated asset manifest are technical inventory controls only; they do not confer any
+license or ownership.
+
+### Android native tunnel components
+
+The Android prototype includes compiled portions of `hev-socks5-tunnel` 2.14.3 and its pinned `hev-socks5-core`,
+`hev-task-system`, YAML, and lwIP submodules. Exact source revisions and license-file hashes are recorded in
+`android/tun2socks-native/THIRD_PARTY_PROVENANCE.json`.
+
+`hev-socks5-tunnel`, `hev-socks5-core`, `hev-task-system`, and the pinned YAML component use the following MIT
+License:
+
+Copyright (c) 2022 hev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+The pinned lwIP component uses the following BSD 3-Clause License:
+
+Copyright (c) 2001, 2002 Swedish Institute of Computer Science. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+   disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the
+   following disclaimer in the documentation and/or other materials provided with the distribution.
+3. The name of the author may not be used to endorse or promote products derived from this software without specific
+   prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
+THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT
+NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR
+OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The upstream Android make metadata used during the native build carries Android Open Source Project notices under the
+Apache License 2.0. It is build input and is not copied into the APK as runtime code. Its source notice and license URL
+remain in the pinned upstream files under `android/third_party/hev-socks5-tunnel`.
+
+The published `0.3.3` protected product interoperates with a separately installed Npcap runtime through its
+documented libpcap API. ASS-Radar does not redistribute the Npcap installer, DLLs, helpers, or drivers; installation
+and use of Npcap remain subject to Npcap's own license terms. The optional GPL-only Scapy dependency is used only by
+local development and is not included in the protected package.
+
+Python and Node dependency licenses are distributed by their respective packages and lockfiles. Albion Online names,
+catalog data, icons, maps, and other game-derived assets remain property of their respective rights holders. Their
+presence in the maintenance/runtime asset tree does not transfer ownership or grant a separate license.
+
+The protected Windows product includes the prominent notices, replacement instructions, complete source archives,
+license paths, versions, and hashes documented in `docs/licenses/OPEN_SOURCE_COMPLIANCE.md` and
+`docs/licenses/source_archives.json`. Packaged copies are named `OPEN_SOURCE_COMPLIANCE.md` and
+`open-source-sources/SOURCE_ARCHIVES.json`. Exact Windows-applicable Qt and Shiboken attribution files, their
+referenced license files, and per-binary or exact Python-distribution attribution mappings are packaged under
+`open-source-attributions/` and recorded in `OPEN_SOURCE_ATTRIBUTIONS.json`,
+`PYTHON_DISTRIBUTION_LICENSES.json`, and `NATIVE_COMPONENT_INVENTORY.json`.
+
+The packaged compliance notice explicitly preserves the rights granted for identified third-party/open-source
+components if a broader product EULA would otherwise conflict. The Nuitka-generated runtime is covered by
+`AGPL-3.0-or-later WITH LicenseRef-Nuitka-Runtime-Exception-1.0`; its exact AGPL and runtime-exception files are
+packaged under `python-distribution-licenses/`.

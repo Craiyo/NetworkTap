@@ -1,0 +1,16 @@
+package m;
+
+import p2.InterfaceC0772e0;
+
+/* JADX INFO: renamed from: m.J, reason: case insensitive filesystem */
+/* JADX INFO: compiled from: r8-map-id-d0feaafabd86813bd592b2ce4f4babbac7dac00996c843f3e0949a2a5ba3d246 */
+/* JADX INFO: loaded from: classes.dex */
+public final class C0601J {
+
+    /* JADX INFO: renamed from: a, reason: collision with root package name */
+    public final InterfaceC0772e0 f6578a;
+
+    public C0601J(InterfaceC0772e0 interfaceC0772e0) {
+        this.f6578a = interfaceC0772e0;
+    }
+}

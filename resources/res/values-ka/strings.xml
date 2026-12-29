@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="androidx_compose_foundation_autofill">ავტომატური შევსება</string>
+    <string name="androidx_compose_ui_autofill">ავტომატური შევსება</string>
+    <string name="close_drawer">ნავიგაციის მენიუს დახურვა</string>
+    <string name="close_sheet">ფურცლის დახურვა</string>
+    <string name="default_error_message">შენატანი არასწორია</string>
+    <string name="default_popup_window_title">ამომხტარი ფანჯარა</string>
+    <string name="in_progress">მუშავდება</string>
+    <string name="indeterminate">ნაწილობრივ შემოწმებულია</string>
+    <string name="m3c_dialog">დიალოგი</string>
+    <string name="not_selected">არ არის არჩეული</string>
+    <string name="selected">არჩეული</string>
+    <string name="state_empty">ცარიელი</string>
+    <string name="state_off">გამორთული</string>
+    <string name="state_on">ჩართული</string>
+    <string name="status_bar_notification_info_overflow">999+</string>
+    <string name="switch_role">გადართვა</string>
+    <string name="tab">ჩანართი</string>
+    <string name="template_percent">%1$d პროცენტი.</string>
+</resources>

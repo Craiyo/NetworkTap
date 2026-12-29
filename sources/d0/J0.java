@@ -1,0 +1,12 @@
+package D0;
+
+/* JADX INFO: compiled from: r8-map-id-d0feaafabd86813bd592b2ce4f4babbac7dac00996c843f3e0949a2a5ba3d246 */
+/* JADX INFO: loaded from: classes.dex */
+public abstract class J0 {
+
+    /* JADX INFO: renamed from: a, reason: collision with root package name */
+    public static final long f412a = C0085k0.h(0, 0, 0, 0);
+
+    /* JADX INFO: renamed from: b, reason: collision with root package name */
+    public static final /* synthetic */ int f413b = 0;
+}

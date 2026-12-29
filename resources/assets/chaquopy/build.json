@@ -1,0 +1,27 @@
+{
+    "assets": {
+        "app.imy": "e17f82348a0f60172568a15a7292b98ee8282d4b",
+        "bootstrap-native/arm64-v8a/_bz2.cpython-311.so": "1beec796d0b53fcd7217d292c734812a4d95d49d",
+        "bootstrap-native/arm64-v8a/_ctypes.cpython-311.so": "17015d9bf8ed24714ee9a4768ba3897ddc6a1851",
+        "bootstrap-native/arm64-v8a/_datetime.cpython-311.so": "d4ea86c57f8fd3c990a1fa778baaaac11fa3bc46",
+        "bootstrap-native/arm64-v8a/_lzma.cpython-311.so": "9e73023c1b7624207dd2d6ab1de8fac203637bdd",
+        "bootstrap-native/arm64-v8a/_random.cpython-311.so": "56b351be9cc782743e489f85e7e6b07d5d99a35a",
+        "bootstrap-native/arm64-v8a/_sha512.cpython-311.so": "ece0a12cf303a19342f78657c82a77989d0f4af1",
+        "bootstrap-native/arm64-v8a/_struct.cpython-311.so": "8cd2f7573b04d35a3f98a3bfc49d87a1bd3846f2",
+        "bootstrap-native/arm64-v8a/binascii.cpython-311.so": "4eea1bde7571a32d05b8c2d68cea75783f1b4cf0",
+        "bootstrap-native/arm64-v8a/java/chaquopy.so": "d4d6bb8cf9488d0bef4c050690933301a9835435",
+        "bootstrap-native/arm64-v8a/math.cpython-311.so": "9c07b342505a74a6678cb69b4f45d50681b1f798",
+        "bootstrap-native/arm64-v8a/mmap.cpython-311.so": "b09ea0d1c74c6ebf332c1edbe672796c403abd3b",
+        "bootstrap-native/arm64-v8a/zlib.cpython-311.so": "3056047bf6ea311e674d5f89a4cc6a7970636aaf",
+        "bootstrap.imy": "a414178c911dfff0a1d21e915a74f53c28a7dfc3",
+        "cacert.pem": "fec7b8c0a17c1c555fd33baee53678f31b7645ee",
+        "requirements-arm64-v8a.imy": "537c8c52c271f50d0821ce74caae2e28c082b4b9",
+        "requirements-common.imy": "6a83a5cba89d0e26870eea499ee3c0b8202dc5bb",
+        "stdlib-arm64-v8a.imy": "362decf3fe91d061617601ec3e0ed533bce3d06c",
+        "stdlib-common.imy": "3bcdd316ceb5312386dba7afb67f1f93aa6f5847"
+    },
+    "extract_packages": [
+        
+    ],
+    "python_version": "3.11"
+}

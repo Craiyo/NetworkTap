@@ -1,0 +1,11 @@
+###### Class com.albionsosostore.phoneradar.R is created by jadx
+###### Class com.albionsosostore.phoneradar.R.attr is created by jadx
+###### Class com.albionsosostore.phoneradar.R.color is created by jadx
+###### Class com.albionsosostore.phoneradar.R.dimen is created by jadx
+###### Class com.albionsosostore.phoneradar.R.drawable is created by jadx
+###### Class com.albionsosostore.phoneradar.R.id is created by jadx
+###### Class com.albionsosostore.phoneradar.R.integer is created by jadx
+###### Class com.albionsosostore.phoneradar.R.layout is created by jadx
+###### Class com.albionsosostore.phoneradar.R.string is created by jadx
+###### Class com.albionsosostore.phoneradar.R.style is created by jadx
+###### Class com.albionsosostore.phoneradar.R.xml is created by jadx

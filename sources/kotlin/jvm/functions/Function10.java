@@ -1,0 +1,9 @@
+package kotlin.jvm.functions;
+
+import R1.e;
+
+/* JADX INFO: compiled from: r8-map-id-d0feaafabd86813bd592b2ce4f4babbac7dac00996c843f3e0949a2a5ba3d246 */
+/* JADX INFO: loaded from: classes.dex */
+public interface Function10<P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, R> extends e {
+    R invoke(P1 p1, P2 p22, P3 p3, P4 p4, P5 p5, P6 p6, P7 p7, P8 p8, P9 p9, P10 p10);
+}
