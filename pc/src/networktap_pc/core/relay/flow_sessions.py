@@ -70,6 +70,7 @@ class _FlowSession:
         self.correlation = RelayPacketCorrelator()
         self.mode: str | None = None
         self.failed_pending_tokens: list[Any] = []
+        self.finalize_result: bool | None = None
 
     def _check_mode(self, mode: str) -> None:
         if self.mode not in (None, mode):
@@ -94,6 +95,7 @@ class _FlowSession:
         except Exception:
             pass
         self.closed = True
+        self.finalize_result = False
 
     def process(self, *, direction: str, payload: bytes) -> list[bytes]:
         with self.lock:
@@ -139,7 +141,7 @@ class _FlowSession:
             pending = tuple(self.failed_pending_tokens) + self.correlation.pending_tokens()
             if self.closed:
                 return RelayFlowCloseResult(
-                    finalized=not self.failed and not pending,
+                    finalized=bool(self.finalize_result) and not pending,
                     failed=self.failed,
                     pending_tokens=pending,
                 )
@@ -151,6 +153,10 @@ class _FlowSession:
                 self.failed = True
                 self.failure_reason = "finalize_error"
                 finalized = False
+            self.finalize_result = finalized
+            if not finalized and not self.failed:
+                self.failed = True
+                self.failure_reason = "incomplete_stream"
             return RelayFlowCloseResult(
                 finalized=finalized,
                 failed=self.failed,
