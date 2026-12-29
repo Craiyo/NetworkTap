@@ -4,7 +4,9 @@ Cross-platform desktop implementation for Windows and Linux.
 
 ## Current status
 
-**M0 — core extraction and baseline tests: implemented, awaiting CI execution.**
+**M0 — core extraction and smoke tests: implemented; protocol-parity fixtures remain outstanding.**
+
+**M1 — Linux capture: prototype branch contains the TUN device and conservative UDP packet-decoding primitives. Process-scoped routing and bidirectional relay are not implemented yet. See [M1 Linux capture notes](capture/LINUX_M1.md).
 
 The PC package now contains an independent copy of the protocol/relay core under `src/networktap_pc/core/`. Internal imports use the PC package namespace. The Android implementation remains in `android/` and was not modified.
 
@@ -42,6 +44,6 @@ The current smoke/regression suite checks package imports, runtime-source normal
 
 ## Next milestone
 
-M0 follow-up: add sanitized Photon fixtures and event-output parity tests. Then proceed to M1 Linux capture only after the protocol core is passing those tests.
+M0 follow-up: add sanitized Photon fixtures and event-output parity tests. M1 is being developed independently on the m1/linux-capture-prototype branch; live interception remains disabled until process-scoped routing and cleanup tests pass.
 
 See [architecture](ARCHITECTURE.md) for the capture and relay design.
