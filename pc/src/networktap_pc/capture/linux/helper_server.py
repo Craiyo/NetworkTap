@@ -64,6 +64,7 @@ class LinuxHelperService:
                     pid=identity.pid,
                     process_start_ticks=identity.start_ticks,
                     cgroup_path=identity.cgroup_path,
+                    verify_process=process.verify,
                 )
                 return {"ok": True, "session_id": manifest.session_id, "state": manifest.state}
         if isinstance(request, (StatusRequest, CleanupRequest)):
