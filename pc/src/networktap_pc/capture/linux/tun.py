@@ -120,12 +120,17 @@ class LinuxTunDevice:
         self._fd = fd
         return self.name
 
-    def receive(self, max_packet_size: int = 65535) -> CapturedDatagram | None:
+    def read_packet(self, max_packet_size: int = 65535) -> bytes:
+        """Read one raw IP packet; callers must preserve unsupported traffic."""
         if self._fd is None:
             raise RuntimeError("TUN device is not open")
         if max_packet_size < 1 or max_packet_size > 65535:
             raise ValueError("max_packet_size must be between 1 and 65535")
-        return parse_udp_packet(os.read(self._fd, max_packet_size))
+        return os.read(self._fd, max_packet_size)
+
+    def receive(self, max_packet_size: int = 65535) -> CapturedDatagram | None:
+        """Read and decode one UDP packet; use read_packet for pass-through."""
+        return parse_udp_packet(self.read_packet(max_packet_size))
 
     def inject(self, packet: bytes) -> None:
         """Inject a complete inbound IP packet into the kernel via TUN."""
