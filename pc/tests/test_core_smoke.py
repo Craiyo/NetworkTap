@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from networktap_pc.core.events import RadarEvent, RuntimeSource
+from networktap_pc.core.events import RadarEvent, RadarEventBus, RuntimeSource
 from networktap_pc.core.player_positions import (
     is_plausible_player_position,
     is_trusted_player_position_source,
@@ -65,3 +65,20 @@ def test_relay_rejects_unsupported_direction() -> None:
     relay = RelayPhotonProcessor(on_event=lambda _event: None)
     assert relay.process_packets(direction="sideways", payload=b"opaque") == []
     assert relay.finalize() is True
+
+
+
+def test_event_bus_publish_unsubscribe_and_count() -> None:
+    bus = RadarEventBus()
+    received: list[RadarEvent] = []
+    subscription = bus.subscribe(received.append)
+    event = RadarEvent(kind="event", code=3, runtime_source="relay")
+    bus.publish(event)
+    assert received == [event]
+    snapshot = bus.event_path_snapshot()
+    assert snapshot.total_published == 1
+    assert snapshot.by_source == {"relay": 1}
+    subscription.unsubscribe()
+    bus.publish(event)
+    assert received == [event]
+    assert bus.event_path_snapshot().total_published == 2
