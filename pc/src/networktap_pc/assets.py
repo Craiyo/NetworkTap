@@ -160,6 +160,7 @@ class RadarAssetStore:
 
     def load_catalog(self) -> RadarCatalog:
         catalog_path = self.asset_path("catalog.json")
+        self.verify_asset("catalog.json")
         raw = catalog_path.read_bytes()
         expected_size = self._records["catalog.json"].size
         if len(raw) != expected_size:
