@@ -123,7 +123,12 @@ class ProcessFlowTable:
         now = self._clock()
         self._purge(now)
         record = self._records.get(key)
-        return record.process_id if record is not None else None
+        if record is None:
+            return None
+        # Active traffic refreshes the idle timeout; long-lived game sessions
+        # must not lose attribution merely because the flow is older than TTL.
+        self._records[key] = FlowRecord(key, record.process_id, now)
+        return record.process_id
 
     def clear_process(self, process_id: int) -> None:
         self._records = {
