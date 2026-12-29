@@ -1,4 +1,4 @@
-# M1.3 — Debian-family capability preflight
+# M1.3 — Debian-family capability and collision preflight
 
 ## Compatibility policy
 
@@ -8,9 +8,9 @@ package paths. Debian, Ubuntu, Linux Mint, Pop!_OS and derivatives use the same
 runtime capability checks when the required kernel and userspace interfaces
 are present.
 
-## Read-only preflight
+## Read-only capability preflight
 
-The first M1.3 increment adds a capability report that:
+The capability report:
 
 - verifies the selected scope is below the active unified cgroup v2 mount and
   has a `cgroup.procs` file;
@@ -19,13 +19,33 @@ The first M1.3 increment adds a capability report that:
 - queries IPv4 and IPv6 policy-routing state without changing it;
 - uses nftables check-only mode to validate the route-hook and
   `socket cgroupv2` expression against the running kernel/userspace;
-- reports each prerequisite independently as structured data.
+- reports each prerequisite independently.
+
+## Resource inventory and allocation
+
+The resource inventory uses read-only JSON queries to inspect:
+
+- existing network interface names;
+- nftables table names in the `inet` family;
+- IPv4 and IPv6 policy-rule priorities;
+- numeric route-table IDs referenced by rules and routes;
+- existing fwmark selectors, including masks.
+
+The allocator proposes unused TUN names, nftables table names, route-table IDs,
+rule priorities and packet marks. It treats overlapping fwmark masks as
+collisions and fails closed when any identifier pool is exhausted.
+
+**Allocation is advisory, not a reservation.** Another system service can
+create a resource after inventory. The future privileged transaction engine
+must take its own lock, re-read the inventory immediately before setup, use
+non-replacing create operations, and roll back only resources it successfully
+created. No helper currently executes this allocation.
 
 ## Safety boundary
 
-This is a read-only preflight, not yet the privileged setup helper. It does not
-create interfaces, write nftables rules, add routes, change sysctls, create
-cgroups, or persist state. It cannot enable capture.
+These modules are read-only. They do not create interfaces, write nftables
+rules, add routes, change sysctls, create cgroups, or persist state. They cannot
+enable capture.
 
 The privilege check is explicit because the eventual helper will be a narrowly
 scoped privileged component. The desktop UI and packet processing remain
@@ -33,8 +53,7 @@ unprivileged. No arbitrary shell command interface will be exposed to the UI.
 
 ## Next increment
 
-Implement the privileged transaction engine with resource collision checks,
-an exact ownership manifest, ordered setup, rollback on every failure,
-idempotent cleanup and stale-state recovery. Do not enable live routing until
-the helper, UDP relay, pass-through behavior and unrelated-process connectivity
-tests are complete.
+Implement the privileged transaction engine with a lock, exact ownership
+manifest, ordered setup, rollback on every failure, idempotent cleanup and
+stale-state recovery. Do not enable live routing until the helper, UDP relay,
+pass-through behavior and unrelated-process connectivity tests are complete.
