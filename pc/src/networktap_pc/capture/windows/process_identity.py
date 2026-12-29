@@ -37,12 +37,30 @@ class WindowsProcess:
             raise ValueError("pid must be positive")
         self.pid = pid
         self._kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._configure_api()
         self._handle = self._open(pid)
         try:
             self.identity = self._read_identity()
         except Exception:
             self.close()
             raise
+
+    def _configure_api(self) -> None:
+        kernel32 = self._kernel32
+        filetime_ptr = ctypes.POINTER(wintypes.FILETIME)
+        kernel32.GetProcessTimes.argtypes = [
+            wintypes.HANDLE, filetime_ptr, filetime_ptr, filetime_ptr, filetime_ptr
+        ]
+        kernel32.GetProcessTimes.restype = wintypes.BOOL
+        kernel32.QueryFullProcessImageNameW.argtypes = [
+            wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
 
     def _open(self, pid: int):
         kernel32 = self._kernel32
