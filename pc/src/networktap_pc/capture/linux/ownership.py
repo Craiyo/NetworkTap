@@ -143,7 +143,7 @@ def parse_ownership_manifest(raw: str | bytes) -> OwnershipManifest:
     }
     if not isinstance(value, dict) or set(value) != expected:
         raise ValueError("manifest has missing or unknown fields")
-    if value["version"] != MANIFEST_VERSION or isinstance(value["version"], bool):
+    if not isinstance(value["version"], int) or isinstance(value["version"], bool) or value["version"] != MANIFEST_VERSION:
         raise ValueError("unsupported manifest version")
     session_id = value["session_id"]
     if not isinstance(session_id, str) or not _SESSION_ID.fullmatch(session_id):
