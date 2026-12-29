@@ -81,7 +81,7 @@ def test_source_catalog_and_representative_assets_are_available() -> None:
 
 def test_json_asset_integrity_is_stable_across_windows_line_endings(tmp_path: Path) -> None:
     canonical = b'{\n  "schema": "test"\n}'
-    checked_out = canonical.replace(b"\\n", b"\\r\\n")
+    checked_out = canonical.replace(b"\n", b"\r\n")
     (tmp_path / "catalog.json").write_bytes(checked_out)
     (tmp_path / "phone-radar-assets.json").write_text(
         json.dumps({
