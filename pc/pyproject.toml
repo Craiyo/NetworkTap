@@ -26,6 +26,12 @@ windows = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+networktap_pc = [
+    "assets/phone_radar/*.json",
+    "assets/phone_radar/**/*.webp",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
