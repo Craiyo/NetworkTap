@@ -29,7 +29,7 @@ The filter builder uses WinDivert's documented IP/IPv6 address and UDP port filt
 - Optional dependency: `pip install -e ".[windows]"`.
 - This is an observation prototype, not the Photon relay or production scanner.
 - Do not use this module to modify or block traffic.
-- The UDP relay, reinjection, live Albion validation, UI, and installer remain future work.
+- The common per-flow Photon session manager is now implemented and unit-tested, but it is not connected to WinDivert. Packet-to-output mapping, delayed-fragment packet retention, bidirectional divert/reinject, live Albion validation, UI, and installer remain future work.
 
 ## Manual smoke test
 
