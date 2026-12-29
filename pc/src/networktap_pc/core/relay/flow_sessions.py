@@ -167,6 +167,11 @@ class _FlowSession:
         result = self.close_detailed()
         return result.finalized and not result.pending_tokens
 
+    def record_failed_token(self, token: Any) -> None:
+        with self.lock:
+            if not any(existing is token for existing in self.failed_pending_tokens):
+                self.failed_pending_tokens.append(token)
+
     def mark_error_reported(self) -> bool:
         with self.lock:
             if self.error_reported:
@@ -256,7 +261,14 @@ class PerFlowRelaySessions:
     ) -> list[CorrelatedRelayOutput]:
         if direction not in ("client_to_upstream", "upstream_to_client"):
             raise ValueError("unsupported relay direction")
-        session = self._get_or_create(flow_key)
+        try:
+            session = self._get_or_create(flow_key)
+        except RelayFlowError:
+            with self._lock:
+                failed_session = self._sessions.get(flow_key)
+            if failed_session is not None and failed_session.failed:
+                failed_session.record_failed_token(token)
+            raise
         try:
             return session.process_correlated(direction=direction, payload=payload, token=token)
         except RelayFlowError:
