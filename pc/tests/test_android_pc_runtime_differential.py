@@ -88,23 +88,25 @@ def test_android_and_pc_photon_parser_match_synthetic_reliable_event() -> None:
     packet = _photon_packet(4, event_payload)
 
     def run_parser(parser_type: type) -> tuple[bool, list[Any], list[Any], list[Any]]:
-        events: list[Any] = []
+        raw_messages: list[Any] = []
         frames: list[Any] = []
         errors: list[Any] = []
         parser = parser_type(
-            on_event=lambda event: events.append(_event_shape(event)),
+            on_raw_message=lambda message_type, payload: raw_messages.append(
+                (message_type, payload)
+            ),
             on_frame=frames.append,
             on_parse_error=lambda message, offset: errors.append((message, offset)),
         )
         accepted = parser.receive_packet(packet)
         finalized = parser.finalize()
-        return accepted and finalized, events, frames, errors
+        return accepted and finalized, raw_messages, frames, errors
 
     android_result = run_parser(android_packet.PhotonParser)
     pc_result = run_parser(PcPhotonParser)
     assert android_result == pc_result
     assert android_result[0] is True
-    assert android_result[1] == [(0x31, {7: 0})]
+    assert android_result[1] == [(4, event_payload)]
     assert android_result[3] == []
 
 
@@ -124,8 +126,8 @@ def test_android_and_pc_dh_primitives_match_deterministic_inputs() -> None:
 
 def test_android_and_pc_encrypted_translation_match_synthetic_ciphertext() -> None:
     android = _android_module("photon.encrypted")
-    source_key = bytes(range(16))
-    target_key = bytes(range(16, 32))
+    source_key = bytes(range(32))
+    target_key = bytes(range(32, 64))
     plaintext = bytes(range(32))
     ciphertext = _aes_cbc_encrypt(source_key, plaintext)
     packet = _photon_packet(132, ciphertext)
