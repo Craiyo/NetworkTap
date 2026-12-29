@@ -1,0 +1,53 @@
+from pathlib import Path
+import subprocess
+
+from networktap_pc.capture.linux.preflight import _cgroup2_mount, run_linux_preflight
+
+
+def test_mountinfo_parser_handles_cgroup2_and_escaped_space():
+    assert _cgroup2_mount("29 23 0:26 / /sys/fs/cgroup rw - cgroup2 cgroup rw") == Path("/sys/fs/cgroup")
+    assert _cgroup2_mount("29 23 0:26 / /mnt/cgroup\\040v2 rw - cgroup2 cgroup rw") == Path("/mnt/cgroup v2")
+    assert _cgroup2_mount("invalid") is None
+
+
+def test_preflight_reports_missing_tun_and_non_root_without_mutation(tmp_path):
+    root = tmp_path / "cg"
+    scope = root / "user.slice" / "game.scope"
+    scope.mkdir(parents=True)
+    (root / "cgroup.controllers").write_text("cpu memory")
+    (scope / "cgroup.procs").write_text("123")
+    mountinfo = tmp_path / "mountinfo"
+    mountinfo.write_text(f"29 23 0:26 / {root} rw - cgroup2 cgroup rw")
+    calls = []
+
+    def fake_run(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, 0, "tool version", "")
+
+    report = run_linux_preflight(
+        cgroup_path=str(scope), cgroup_root=root, mountinfo_path=mountinfo,
+        tun_path=tmp_path / "missing-tun", euid=1000,
+        which=lambda name: f"/usr/bin/{name}", runner=fake_run,
+    )
+    assert not report.ready
+    assert {item.name for item in report.checks} >= {
+        "privileges", "cgroup_v2", "tun_device", "command_nft",
+        "command_ip", "iproute2", "nftables_cgroupv2",
+    }
+    assert all(call[0][0] in ("/usr/bin/ip", "/usr/bin/nft") for call in calls)
+    assert any(call[1].get("input") for call in calls)
+    assert report.as_dict()["ready"] is False
+
+
+def test_preflight_rejects_scope_path_escape(tmp_path):
+    root = tmp_path / "cg"
+    root.mkdir()
+    mountinfo = tmp_path / "mountinfo"
+    mountinfo.write_text(f"29 23 0:26 / {root} rw - cgroup2 cgroup rw")
+    report = run_linux_preflight(
+        cgroup_path=str(root / ".." / "outside"), cgroup_root=root,
+        mountinfo_path=mountinfo, tun_path=tmp_path / "missing",
+        euid=0, which=lambda _name: None,
+    )
+    check = next(item for item in report.checks if item.name == "cgroup_v2")
+    assert not check.passed
