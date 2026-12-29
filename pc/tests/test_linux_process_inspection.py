@@ -4,6 +4,7 @@ import pytest
 
 from networktap_pc.capture.linux.process_inspection import (
     inspect_scope_processes,
+    is_pid_in_scope,
     read_scope_pids,
 )
 
@@ -36,6 +37,14 @@ def test_rejects_malformed_pid_entry(tmp_path: Path):
     (scope / "cgroup.procs").write_text("not-a-pid\n", encoding="ascii")
     with pytest.raises(ValueError):
         read_scope_pids(scope, cgroup_root=root)
+
+
+def test_selected_pid_is_revalidated_against_scope(tmp_path: Path):
+    root, scope = make_scope(tmp_path)
+    assert is_pid_in_scope(202, scope, cgroup_root=root)
+    assert not is_pid_in_scope(303, scope, cgroup_root=root)
+    with pytest.raises(ValueError):
+        is_pid_in_scope(0, scope, cgroup_root=root)
 
 
 def test_inspects_executable_and_argv_from_proc(tmp_path: Path):
