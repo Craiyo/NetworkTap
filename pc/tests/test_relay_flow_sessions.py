@@ -184,3 +184,31 @@ def test_real_relay_processor_releases_fragment_tokens_in_arrival_order() -> Non
         ("packet-2", second),
     ]
     assert sessions.close("real-flow") is True
+
+
+def test_close_detailed_returns_held_fragment_packet_tokens() -> None:
+    processor = FakeProcessor("flow")
+    sessions = PerFlowRelaySessions(processor_factory=lambda _key: processor)
+    fragment = _photon_fragment(80, 0, 0, b"ab")
+    assert sessions.process_correlated(
+        "flow", direction="client_to_upstream", payload=fragment, token="held-packet"
+    ) == []
+
+    result = sessions.close_detailed("flow")
+    assert result.finalized is True
+    assert result.failed is False
+    assert result.pending_tokens == ("held-packet",)
+
+
+def test_failed_correlated_packet_is_returned_as_unresolved_token_on_close() -> None:
+    processor = FakeProcessor("flow", fail=True)
+    sessions = PerFlowRelaySessions(processor_factory=lambda _key: processor)
+    with pytest.raises(RelayFlowError):
+        sessions.process_correlated(
+            "flow", direction="client_to_upstream", payload=b"opaque", token="failed-packet"
+        )
+
+    result = sessions.close_detailed("flow")
+    assert result.failed is True
+    assert result.finalized is False
+    assert result.pending_tokens == ("failed-packet",)
