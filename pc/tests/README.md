@@ -3,7 +3,7 @@
 The deterministic core suite currently covers:
 - Photon parser rejection of malformed/truncated input and safe pass-through of unknown payloads.
 - Split-DH and relay pass-through behaviour for unrecognized payloads.
-- Windows flow attribution, packet-key parsing, and process identity helpers.
+- Windows flow attribution, exact per-flow filter construction, per-flow handle lifecycle, IPv4/IPv6 packet-key parsing, validated UDP payload extraction, and process identity helpers.
 - AST-level parity for the 13 extracted Android Photon/relay modules, after normalizing the Android and desktop package roots.
 - Runtime differential checks that load the Android reference modules and desktop modules side by side, then compare synthetic event/request/response deserialization, reliable-event parsing, deterministic Diffie–Hellman operations, AES-CBC encrypted-message translation, and deterministic split-DH handshake rewriting.
 - Radar-domain differential checks for player/resource/mob/chest/object lifecycle, resource batches and depletion, health/equipment/mount/item-power updates, equipment-response rejection and timeout, entity removals and reference cleanup, exact TTL boundaries, capacity eviction, malformed input, marker snapshots, zone transitions, and catalog validation.
