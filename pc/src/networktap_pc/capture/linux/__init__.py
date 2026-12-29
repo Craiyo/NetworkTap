@@ -7,6 +7,8 @@ from networktap_pc.capture.linux.helper_protocol import (
     parse_helper_request,
 )
 from networktap_pc.capture.linux.manifest_store import OwnershipManifestStore
+from networktap_pc.capture.linux.helper_server import LinuxHelperService, UnixHelperServer
+from networktap_pc.capture.linux.process_identity import ProcessIdentity, PidfdProcess, inspect_process_identity
 from networktap_pc.capture.linux.ownership import (
     ManifestAllocation,
     OwnershipManifest,
@@ -36,11 +38,11 @@ from networktap_pc.capture.linux.transaction import LinuxCaptureTransaction, Tra
 from networktap_pc.capture.linux.tun import CapturedDatagram, FlowKey, LinuxTunDevice, parse_udp_packet
 
 __all__ = [
-    "CapturedDatagram", "CleanupRequest", "FlowKey", "LinuxPreflightReport", "LinuxTunDevice",
+    "CapturedDatagram", "CleanupRequest", "FlowKey", "LinuxHelperService", "UnixHelperServer", "ProcessIdentity", "PidfdProcess", "LinuxPreflightReport", "LinuxTunDevice",
     "LinuxCaptureTransaction", "ManifestAllocation", "OwnershipManifest", "OwnershipManifestStore", "PreflightCheck", "ProcessRoutingPlan", "ResourceAllocation", "ResourceInventory",
     "ScopeIdentity", "ScopedProcess", "SetupRequest", "StatusRequest", "SystemdScopeError", "SystemdUserScope", "TransactionError",
     "allocate_networktap_resources", "build_process_routing_plan",
-    "inspect_scope_processes", "is_pid_in_scope", "parse_resource_inventory",
+    "inspect_process_identity", "inspect_scope_processes", "is_pid_in_scope", "parse_resource_inventory",
     "parse_helper_request", "parse_ownership_manifest", "parse_udp_packet", "read_resource_inventory", "read_scope_pids",
     "run_linux_preflight",
 ]
