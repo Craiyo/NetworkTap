@@ -73,6 +73,28 @@ before mutation. Session manifests must be root-owned and protected from
 untrusted modification. Cleanup must operate only on resources recorded as
 created by that session.
 
+## Ownership manifest schema
+
+A strict, data-only manifest schema now defines the information a future
+privileged transaction service must persist for each session:
+
+- canonical session UUID, caller UID, PID and process start-time ticks;
+- canonical cgroup-v2 path beneath `/sys/fs/cgroup`;
+- the allocated TUN, nftables table, route-table, rule-priority and packet-mark identifiers;
+- a fixed ordered list of completed setup steps and a constrained session state.
+
+The parser rejects unknown fields, duplicate keys, invalid identifiers,
+out-of-order or impossible ownership steps, and oversized/non-UTF-8 input.
+It contains no shell commands or arbitrary cleanup paths. This is a schema
+and validation layer only: it does not write manifests or remove resources.
+
+The future persistence layer must use a root-owned non-user-writable directory,
+exclusive file creation, restrictive permissions, atomic replacement,
+file/directory fsync, and symlink-safe directory handling. A cleanup operation
+must revalidate every recorded resource against live kernel state before
+deleting it; a manifest alone is not sufficient proof that a resource still
+belongs to the session.
+
 ## Next increment
 
 Implement the privileged transaction engine with a lock, exact ownership
