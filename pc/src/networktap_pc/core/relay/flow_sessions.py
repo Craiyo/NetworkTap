@@ -1,0 +1,159 @@
+from __future__ import annotations
+
+"""Bounded, isolated RelayPhotonProcessor sessions keyed by UDP flow."""
+
+from collections.abc import Callable, Hashable
+from dataclasses import dataclass
+import threading
+from typing import Any
+
+from networktap_pc.core.relay.processor import RelayPhotonProcessor
+
+
+class RelayFlowError(RuntimeError):
+    """A flow is unavailable or has failed; callers must not forward raw data."""
+
+
+@dataclass(frozen=True, slots=True)
+class RelayFlowSnapshot:
+    flow_key: Hashable
+    failed: bool
+    closed: bool
+    packets_processed: int
+
+
+class _FlowSession:
+    def __init__(self, flow_key: Hashable, processor: Any) -> None:
+        self.flow_key = flow_key
+        self.processor = processor
+        self.lock = threading.RLock()
+        self.failed = False
+        self.closed = False
+        self.packets_processed = 0
+        self.failure_reason: str | None = None
+
+    def process(self, *, direction: str, payload: bytes) -> list[bytes]:
+        with self.lock:
+            if self.closed:
+                raise RelayFlowError("flow is closed")
+            if self.failed:
+                raise RelayFlowError("flow has failed")
+            try:
+                outputs = self.processor.process_packets(direction=direction, payload=bytes(payload))
+                if not isinstance(outputs, list) or any(not isinstance(item, bytes) for item in outputs):
+                    raise TypeError("processor must return a list of byte payloads")
+                self.packets_processed += 1
+                return outputs
+            except Exception as exc:
+                self.failed = True
+                self.failure_reason = type(exc).__name__
+                try:
+                    self.processor.finalize()
+                except Exception:
+                    pass
+                self.closed = True
+                raise RelayFlowError("flow processing failed; raw forwarding is prohibited") from exc
+
+    def close(self) -> bool:
+        with self.lock:
+            if self.closed and self.failed:
+                return False
+            if self.closed:
+                return True
+            self.closed = True
+            try:
+                return bool(self.processor.finalize())
+            except Exception:
+                self.failed = True
+                self.failure_reason = "finalize_error"
+                return False
+
+    def snapshot(self) -> RelayFlowSnapshot:
+        with self.lock:
+            return RelayFlowSnapshot(
+                flow_key=self.flow_key,
+                failed=self.failed,
+                closed=self.closed,
+                packets_processed=self.packets_processed,
+            )
+
+
+class PerFlowRelaySessions:
+    """Create one independent Photon processor per flow, with bounded capacity.
+
+    The manager does not decide how returned payloads map to WinDivert packet
+    handles. A transport adapter must preserve packet ordering and retain any
+    original datagrams whose translated output is delayed by Photon fragments.
+    """
+
+    def __init__(
+        self,
+        *,
+        processor_factory: Callable[[Hashable], RelayPhotonProcessor] | None = None,
+        max_flows: int = 128,
+        on_error: Callable[[Hashable, str], None] | None = None,
+    ) -> None:
+        if max_flows < 1:
+            raise ValueError("max_flows must be positive")
+        self._factory = processor_factory or self._default_factory
+        self._max_flows = int(max_flows)
+        self._on_error = on_error
+        self._lock = threading.RLock()
+        self._sessions: dict[Hashable, _FlowSession] = {}
+
+    @staticmethod
+    def _default_factory(_flow_key: Hashable) -> RelayPhotonProcessor:
+        return RelayPhotonProcessor(on_event=lambda _event: None, strict_transport=True)
+
+    def process(self, flow_key: Hashable, *, direction: str, payload: bytes) -> list[bytes]:
+        if direction not in ("client_to_upstream", "upstream_to_client"):
+            raise ValueError("unsupported relay direction")
+        with self._lock:
+            session = self._sessions.get(flow_key)
+            if session is None:
+                if len(self._sessions) >= self._max_flows:
+                    raise RelayFlowError("active flow capacity reached")
+                try:
+                    processor = self._factory(flow_key)
+                except Exception as exc:
+                    self._report_error(flow_key, type(exc).__name__)
+                    raise RelayFlowError("could not create flow processor") from exc
+                session = _FlowSession(flow_key, processor)
+                self._sessions[flow_key] = session
+        try:
+            return session.process(direction=direction, payload=payload)
+        except RelayFlowError as exc:
+            if session.failed:
+                self._report_error(flow_key, session.failure_reason or "processing_failed")
+            raise
+
+    def close(self, flow_key: Hashable) -> bool:
+        with self._lock:
+            session = self._sessions.pop(flow_key, None)
+        return True if session is None else session.close()
+
+    def close_all(self) -> bool:
+        with self._lock:
+            sessions = tuple(self._sessions.values())
+            self._sessions.clear()
+        result = True
+        for session in sessions:
+            result = session.close() and result
+        return result
+
+    def snapshot(self, flow_key: Hashable) -> RelayFlowSnapshot | None:
+        with self._lock:
+            session = self._sessions.get(flow_key)
+        return None if session is None else session.snapshot()
+
+    @property
+    def active_count(self) -> int:
+        with self._lock:
+            return len(self._sessions)
+
+    def _report_error(self, flow_key: Hashable, reason: str) -> None:
+        if self._on_error is not None:
+            try:
+                self._on_error(flow_key, reason)
+            except Exception:
+                pass
