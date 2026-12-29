@@ -57,6 +57,18 @@ def read_scope_pids(cgroup_path: str | Path, *, cgroup_root: str | Path = "/sys/
     return tuple(sorted(found))
 
 
+def is_pid_in_scope(
+    pid: int,
+    cgroup_path: str | Path,
+    *,
+    cgroup_root: str | Path = "/sys/fs/cgroup",
+) -> bool:
+    """Re-check a selected PID against live scope membership before routing."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        raise ValueError("pid must be a positive integer")
+    return pid in read_scope_pids(cgroup_path, cgroup_root=cgroup_root)
+
+
 def inspect_scope_processes(
     cgroup_path: str | Path,
     *,
