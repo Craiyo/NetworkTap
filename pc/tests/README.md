@@ -6,6 +6,7 @@ The deterministic core suite currently covers:
 - Windows flow attribution, packet-key parsing, and process identity helpers.
 - AST-level parity for the 13 extracted Android Photon/relay modules, after normalizing the Android and desktop package roots.
 - Runtime differential checks that load the Android reference modules and desktop modules side by side, then compare synthetic event/request/response deserialization, reliable-event parsing, deterministic Diffie–Hellman operations, AES-CBC encrypted-message translation, and deterministic split-DH handshake rewriting.
+- Radar-domain differential checks for entity creation and updates, marker snapshots, zone transitions, entity expiration, catalog parsing, and rejection of unsafe catalog asset paths.
 
 The AST parity test is a **source-drift guard**, not proof of runtime protocol parity. The runtime differential tests compare both implementations against the same deterministic synthetic inputs; they are not real Albion packet fixtures and do not establish compatibility with live game traffic.
 
