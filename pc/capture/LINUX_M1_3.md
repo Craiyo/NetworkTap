@@ -139,3 +139,41 @@ Implement the privileged transaction engine with a lock, exact ownership
 manifest, ordered setup, rollback on every failure, idempotent cleanup and
 stale-state recovery. Do not enable live routing until the helper, UDP relay,
 pass-through behavior and unrelated-process connectivity tests are complete.
+
+
+## PIDFD process identity and Unix helper boundary
+
+The helper boundary now includes a PIDFD-backed process identity reader. It
+obtains the effective UID, process start-time ticks, unified cgroup path, and
+executable path from procfs. It rejects non-unified cgroups, paths outside the
+active cgroup v2 root, missing cgroup membership files, deleted executables,
+and UID mismatches. PIDFD acquisition is followed by an identity recheck;
+the held pidfd is polled for exit and the full identity is re-read before each
+transaction step.
+
+The Unix helper service accepts only the fixed version-1 request protocol.
+It obtains peer PID/UID/GID through SO_PEERCRED, reads one bounded request per
+connection, and returns bounded JSON responses. Setup requires the target
+process to match an exact executable path from a root-configured allowlist.
+This prevents the launcher or an unrelated same-UID process from being
+selected unless explicitly configured. The allowlist is not client-controlled.
+Status and cleanup are restricted to manifests owned by the peer UID.
+
+The socket server requires a root-owned, non-group/world-writable parent
+directory. The socket itself defaults to mode 0660 and can be assigned to a
+dedicated service group. The operating system enforces connect permissions;
+SO_PEERCRED is still used to bind the requested game process to the peer UID.
+
+The helper service is an injectable boundary, not a deployable daemon yet.
+There is no service entry point, root-owned config loader, installer/systemd
+unit, or concrete kernel transaction backend. The transaction now accepts a
+per-setup verifier so the helper can pass the held PIDFD verifier, rather than
+relying on a caller-supplied generic callback.
+
+**Important remaining safety gap:** the backend is not implemented. Do not
+start the socket server in production and do not enable routing. Before live
+capture, the backend must provide atomic create-only operations, verify exact
+resource ownership against kernel state before cleanup, and reconcile the
+crash window between kernel mutation and manifest persistence. The target
+executable allowlist must be provisioned and reviewed by the root-owned
+installer/configuration process.
