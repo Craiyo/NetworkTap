@@ -10,7 +10,6 @@ away from the stack: both use SNIFF, and the FLOW handle is receive-only.
 
 import ipaddress
 import os
-import socket
 import threading
 from collections.abc import Callable
 from typing import Any
