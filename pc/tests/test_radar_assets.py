@@ -78,3 +78,21 @@ def test_source_catalog_and_representative_assets_are_available() -> None:
     assert store.marker_icon("blue").is_file()
     assert store.mob_image("WOLF").is_file()
     assert store.file_count == 9497
+
+def test_json_asset_integrity_is_stable_across_windows_line_endings(tmp_path: Path) -> None:
+    canonical = b'{\n  "schema": "test"\n}'
+    checked_out = canonical.replace(b"\\n", b"\\r\\n")
+    (tmp_path / "catalog.json").write_bytes(checked_out)
+    (tmp_path / "phone-radar-assets.json").write_text(
+        json.dumps({
+            "schema": "phone_radar_assets_v1",
+            "files": [{
+                "path": "catalog.json",
+                "size": len(canonical),
+                "sha256": hashlib.sha256(canonical).hexdigest(),
+            }],
+        }),
+        encoding="utf-8",
+    )
+    store = RadarAssetStore(tmp_path)
+    assert store.verify_asset("catalog.json")
