@@ -99,8 +99,10 @@ WinDivert provides user-mode packet capture, diversion, modification, dropping, 
 
 - NETWORK layer supplies packets and supports diversion/reinjection, but does not provide the owning process ID.
 - FLOW layer supplies process attribution and flow lifecycle events, including the process ID and network 5-tuple.
-- Correlate FLOW events with NETWORK packets using the 5-tuple and direction. Keep the correlation table bounded and expire stale entries.
-- Handle the race where a first packet arrives before its FLOW attribution event: use a small bounded pending queue or a conservative fallback; never assume an unclassified packet belongs to Albion.
+- Correlate PID-filtered FLOW events with NETWORK traffic using the normalized bidirectional UDP 5-tuple.
+- The current observation prototype opens one NETWORK SNIFF handle per selected-process flow. Each handle uses an exact bidirectional 5-tuple filter, so unrelated UDP does not enter the application receive loop.
+- Bound active per-flow handles and close them on FLOW deletion or monitor shutdown. Unknown flows never fall back to a broad UDP filter.
+- A first packet can pass before the FLOW event is consumed and its exact NETWORK handle is opened. This is acceptable only for the current SNIFF prototype; a future diverting relay must explicitly solve ordering and first-packet delivery before it can be used.
 
 The adapter should install the narrowest possible filter and only divert UDP flows attributed to the selected Albion executable. Preserve unrelated traffic. On stop/crash, close handles and ensure pending packets are either safely reinjected or the flow is aborted without corrupting unrelated networking.
 
