@@ -145,7 +145,7 @@ class RadarAssetStore:
         if relative.endswith(".json"):
             # Git for Windows may materialize text files with CRLF even though
             # the manifest hashes the canonical LF bytes stored in Git.
-            payload = path.read_bytes().replace(b"\\r\\n", b"\\n")
+            payload = path.read_bytes().replace(b"\r\n", b"\n")
             size = len(payload)
             digest_value = hashlib.sha256(payload).hexdigest()
         else:
@@ -169,7 +169,7 @@ class RadarAssetStore:
     def load_catalog(self) -> RadarCatalog:
         catalog_path = self.asset_path("catalog.json")
         self.verify_asset("catalog.json")
-        raw = catalog_path.read_bytes().replace(b"\\r\\n", b"\\n")
+        raw = catalog_path.read_bytes().replace(b"\r\n", b"\n")
         expected_size = self._records["catalog.json"].size
         if len(raw) != expected_size:
             raise ValueError("radar catalog size does not match its asset manifest")
