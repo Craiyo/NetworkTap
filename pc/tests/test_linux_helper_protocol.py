@@ -30,7 +30,7 @@ def test_cleanup_and_status_require_canonical_session_uuid():
     assert parse_helper_request(request(operation="status", session_id=session_id)) == StatusRequest(session_id)
 
 
-@pytest.mark.parametrize("session_id", ["", "../etc/passwd", "123e4567-e89b-12d3-a456-426614174000", 123])
+@pytest.mark.parametrize("session_id", ["", "../etc/passwd", "123e4567-e89b-02d3-a456-426614174000", 123])
 def test_rejects_invalid_session_id(session_id):
     with pytest.raises(ValueError):
         parse_helper_request(request(operation="cleanup", session_id=session_id))
