@@ -89,7 +89,7 @@ A captured datagram should contain only normalized transport metadata and bytes:
 
 The adapter owns packet checksums, IP/UDP header changes, routing marks, and reinjection. The common relay must not handcraft platform-specific IP headers.
 
-Use a stable flow key based on protocol and the directional 5-tuple. Maintain a paired reverse-flow mapping. Each flow gets its own relay/Photon crypto state: never share DH session state between unrelated game connections.
+Use a stable normalized flow key based on protocol and the bidirectional 5-tuple. The common `PerFlowRelaySessions` manager now creates one strict `RelayPhotonProcessor` per flow, serializes calls within that flow, permits independent flows to proceed concurrently, enforces a capacity limit, finalizes on flow close, and permanently fails a flow after processing errors. Never share DH session state between unrelated game connections. The manager returns zero or more translated UDP payloads; it does not yet associate those outputs with original WinDivert packet handles.
 
 ## 5. Windows capture design
 
