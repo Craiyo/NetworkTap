@@ -151,3 +151,30 @@ def test_socket_parent_must_be_root_owned_directory(tmp_path):
     server = UnixHelperServer(service, socket_path=parent / "helper.sock")
     with pytest.raises(PermissionError, match="root-owned"):
         server._validate_parent()
+
+
+
+def test_status_and_cleanup_are_restricted_to_manifest_owner(tmp_path):
+    from types import SimpleNamespace
+
+    executable = tmp_path / "Albion-Online"
+    executable.write_text("game")
+    session_id = "123e4567-e89b-12d3-a456-426614174000"
+    manifest = SimpleNamespace(session_id=session_id, owner_uid=1000)
+    transaction = FakeTransaction()
+    service = LinuxHelperService(
+        store=FakeStore(manifest),
+        transaction=transaction,
+        allowed_executables={str(executable)},
+    )
+    status_request = (
+        '{"version":1,"operation":"status","session_id":"' + session_id + '"}'
+    ).encode()
+    cleanup_request = (
+        '{"version":1,"operation":"cleanup","session_id":"' + session_id + '"}'
+    ).encode()
+    assert service.handle(status_request, peer_uid=1000)["state"] == "active"
+    with pytest.raises(PermissionError, match="another UID"):
+        service.handle(status_request, peer_uid=1001)
+    assert service.handle(cleanup_request, peer_uid=1000)["state"] == "removed"
+    assert transaction.cleaned == [session_id]
