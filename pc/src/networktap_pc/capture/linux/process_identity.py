@@ -91,7 +91,13 @@ def inspect_process_identity(
     owner_uid = _read_effective_uid(proc / "status")
     if owner_uid != expected_uid:
         raise PermissionError("target process does not belong to the requesting UID")
-    cgroup_path, _ = _read_unified_cgroup(\n        proc / "cgroup", cgroup_root=Path(cgroup_root),\n    )\n    executable = os.readlink(proc / "exe")\n    if not executable.startswith("/") or executable.endswith(" (deleted)"):\n        raise ValueError("target executable path is unavailable or deleted")\n    return ProcessIdentity(pid, owner_uid, start_ticks, cgroup_path, executable)
+    cgroup_path, _ = _read_unified_cgroup(
+        proc / "cgroup", cgroup_root=Path(cgroup_root),
+    )
+    executable = os.readlink(proc / "exe")
+    if not executable.startswith("/") or executable.endswith(" (deleted)"):
+        raise ValueError("target executable path is unavailable or deleted")
+    return ProcessIdentity(pid, owner_uid, start_ticks, cgroup_path, executable)
 
 
 class PidfdProcess:
