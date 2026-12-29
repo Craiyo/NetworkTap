@@ -43,7 +43,7 @@ The runtime protocol dependency is PyCryptodome. PySide6 is an optional extra an
 
 The current test suite includes baseline core smoke/regression tests and unit tests for Linux UDP packet decoding, malformed/truncated packet rejection, IPv4 fragment rejection, systemd-scope input and cgroup membership handling, process inspection, PID revalidation, routing-plan generation, read-only capability preflight, resource inventory parsing, mark-mask collision detection, allocation behavior, and strict helper-protocol, ownership-manifest validation/persistence, and transaction rollback/cleanup orchestration.
 
-Tests are configured in GitHub Actions for Python 3.11 and 3.12. A passing CI run for this branch has not yet been verified; run the workflow or `python -m pytest` locally before treating it as validated.
+Tests are configured in GitHub Actions for Python 3.11 and 3.12. The latest branch-head run passed on both versions (99 tests per environment).
 
 **Important:** this is not yet a protocol-parity or end-to-end capture claim. Golden Photon fixtures, Android-vs-PC event replay comparisons, privileged transaction tests, relay tests, unrelated-process connectivity tests, and crash-recovery tests remain outstanding.
 
