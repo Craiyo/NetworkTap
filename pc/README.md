@@ -2,45 +2,46 @@
 
 Cross-platform desktop implementation for Windows and Linux.
 
-## Status
+## Current status
 
-**Architecture/design phase.** No packet capture or transparent relay backend has been implemented yet.
+**M0 — core extraction and baseline tests: implemented, awaiting CI execution.**
 
-## Design direction
+The PC package now contains an independent copy of the protocol/relay core under `src/networktap_pc/core/`. Internal imports use the PC package namespace. The Android implementation remains in `android/` and was not modified.
 
-- Python desktop application using **PySide6** for a shared Windows/Linux UI.
-- Reuse the existing Photon protocol, relay processor, event model, and radar domain logic after extracting and testing a clean PC-facing package boundary.
-- Keep OS-specific packet interception behind a small capture-adapter interface.
-- Windows: prototype with WinDivert network-layer packet diversion plus flow-layer process attribution and 5-tuple correlation. WinDivert's network layer does not itself provide a PID, so process selection must not rely on a packet-layer PID field.
-- Linux: use a TUN interface for user-space IP packet I/O, with process-scoped routing based on cgroup v2/nftables or an equivalent supported mechanism. Do not route all host traffic by default.
-- Keep capture/relay privileged operations in a narrowly scoped helper; run the UI and protocol processing as an unprivileged user where possible.
+## Extracted components
 
-## Repository layout (planned)
+- Photon packet framing and bounded fragment reassembly.
+- Photon deserialization, DH handshake, encryption translation, and public-value rewriting.
+- Relay processing and decrypted event bridge.
+- Radar event definitions, product event routing, and trusted player-position validation.
 
-```text
-pc/
-├── ARCHITECTURE.md
-├── pyproject.toml
-├── src/networktap_pc/
-│   ├── app/             # UI and application orchestration
-│   ├── core/            # PC-facing domain/protocol integration
-│   ├── capture/         # Windows and Linux capture adapters
-│   ├── relay/           # Per-flow transparent UDP relay
-│   └── ipc/             # UI ↔ privileged helper boundary
-└── tests/
-    ├── unit/
-    └── integration/
+The mobile-specific `mobile_core.py` was intentionally not copied. Its catalog and snapshot assumptions should not become the desktop domain model by accident.
+
+See [core extraction provenance](CORE_UPSTREAM.md) for source mapping and synchronization rules.
+
+## Install and test
+
+Requires Python 3.11 or newer.
+
+```bash
+cd pc
+python -m venv .venv
+source .venv/bin/activate        # Linux
+# .venv\\Scripts\\activate     # Windows PowerShell
+python -m pip install -e ".[dev]"
+python -m pytest
 ```
 
-The structure is a target, not a claim that these modules already exist.
+The runtime protocol dependency is PyCryptodome. PySide6 is an optional extra and is not installed until the desktop UI milestone.
 
-## Next implementation milestones
+## Baseline test scope
 
-1. Extract a PC-importable core without editing the Android package.
-2. Add offline packet/Photon replay tests before touching live traffic.
-3. Implement and validate the Linux capture path.
-4. Implement and validate the Windows capture path.
-5. Connect both adapters to the same per-flow relay and event pipeline.
-6. Add the desktop radar UI, packaging, and installer workflows.
+The current smoke/regression suite checks package imports, runtime-source normalization, position validation, malformed packet rejection, and safe pass-through behavior for unrecognized payloads.
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for the packet path, platform-specific design, safety requirements, and open engineering risks.
+**Important:** this is not yet a protocol-parity claim. We still need sanitized golden packet fixtures and replay comparisons against the Android implementation before M0 can be considered fully validated.
+
+## Next milestone
+
+M0 follow-up: add sanitized Photon fixtures and event-output parity tests. Then proceed to M1 Linux capture only after the protocol core is passing those tests.
+
+See [architecture](ARCHITECTURE.md) for the capture and relay design.
