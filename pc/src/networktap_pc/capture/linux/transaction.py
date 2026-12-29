@@ -1,10 +1,6 @@
 from __future__ import annotations
 
-"""Serialized, fixed-step orchestration for Linux capture setup and cleanup.
-
-This module does not execute system commands. A privileged backend must
-implement create-only operations and prove resource ownership before removal.
-"""
+"""Serialized, fixed-step orchestration for Linux capture setup and cleanup."""
 
 from contextlib import contextmanager
 from dataclasses import replace
@@ -16,28 +12,15 @@ from typing import Protocol
 from uuid import uuid4
 
 from networktap_pc.capture.linux.manifest_store import OwnershipManifestStore
-from networktap_pc.capture.linux.ownership import (
-    ManifestAllocation,
-    OwnershipManifest,
-)
+from networktap_pc.capture.linux.ownership import ManifestAllocation, OwnershipManifest
 from networktap_pc.capture.linux.resource_inventory import (
-    ResourceAllocation,
-    ResourceInventory,
-    allocate_networktap_resources,
+    ResourceAllocation, ResourceInventory, allocate_networktap_resources,
 )
-
 
 SETUP_STEPS = (
-    "tun_created",
-    "tun_configured",
-    "nft_table_created",
-    "nft_rules_created",
-    "ipv4_route_added",
-    "ipv6_route_added",
-    "ipv4_rule_added",
-    "ipv6_rule_added",
+    "tun_created", "tun_configured", "nft_table_created", "nft_rules_created",
+    "ipv4_route_added", "ipv6_route_added", "ipv4_rule_added", "ipv6_rule_added",
 )
-_STEP_SET = frozenset(SETUP_STEPS)
 
 
 class TransactionError(RuntimeError):
@@ -45,43 +28,24 @@ class TransactionError(RuntimeError):
 
 
 class TransactionBackend(Protocol):
-    """Trusted privileged adapter with fixed operations only.
-
-    apply_step must be create-only: it must never replace an existing resource
-    and must raise if the exact resource already exists but is not owned by this
-    session. remove_step must be idempotent and independently prove that the
-    resource belongs to this manifest before deleting it. Neither method may
-    accept or execute caller-supplied commands, paths, or scripts.
-    """
-
+    """Trusted adapter: apply is atomic/create-only; removal proves live ownership."""
     def apply_step(self, step: str, manifest: OwnershipManifest) -> None: ...
     def remove_step(self, step: str, manifest: OwnershipManifest) -> None: ...
 
 
 def _allocation(value: ResourceAllocation) -> ManifestAllocation:
     return ManifestAllocation(
-        tun_name=value.tun_name,
-        nft_family=value.nft_family,
-        nft_table=value.nft_table,
-        routing_table=value.routing_table,
-        rule_priority=value.rule_priority,
-        packet_mark=value.packet_mark,
+        tun_name=value.tun_name, nft_family=value.nft_family,
+        nft_table=value.nft_table, routing_table=value.routing_table,
+        rule_priority=value.rule_priority, packet_mark=value.packet_mark,
     )
 
 
 class LinuxCaptureTransaction:
-    """Coordinate one capture session using a lock and durable ownership log.
-
-    Callers must provide process identity already obtained from trusted kernel
-    inspection. verify_process is re-run immediately before every setup step.
-    The transaction class itself never opens a TUN device or changes networking.
-    """
+    """Coordinate one capture session using a lock and durable ownership log."""
 
     def __init__(
-        self,
-        *,
-        store: OwnershipManifestStore,
-        backend: TransactionBackend,
+        self, *, store: OwnershipManifestStore, backend: TransactionBackend,
         inventory_provider: Callable[[], ResourceInventory],
         verify_process: Callable[[int, int, str, int], bool],
     ) -> None:
@@ -92,7 +56,6 @@ class LinuxCaptureTransaction:
 
     @contextmanager
     def _lock(self) -> Iterator[None]:
-        # The store has already validated this directory's owner and mode.
         flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | getattr(os, "O_CLOEXEC", 0)
         fd = os.open(".transaction.lock", flags, 0o600, dir_fd=self.store._dir_fd)
         try:
@@ -113,76 +76,58 @@ class LinuxCaptureTransaction:
 
     def _assert_process(self, manifest: OwnershipManifest) -> None:
         if not self.verify_process(
-            manifest.pid,
-            manifest.process_start_ticks,
-            manifest.cgroup_path,
-            manifest.owner_uid,
+            manifest.pid, manifest.process_start_ticks,
+            manifest.cgroup_path, manifest.owner_uid,
         ):
             raise TransactionError("target process identity or cgroup membership changed")
 
     def setup(
-        self,
-        *,
-        owner_uid: int,
-        pid: int,
-        process_start_ticks: int,
-        cgroup_path: str,
+        self, *, owner_uid: int, pid: int, process_start_ticks: int, cgroup_path: str,
     ) -> OwnershipManifest:
-        """Allocate, prepare and activate one session under the global lock."""
         with self._lock():
-            inventory = self.inventory_provider()
-            allocation = allocate_networktap_resources(inventory)
+            allocation = allocate_networktap_resources(self.inventory_provider())
             manifest = OwnershipManifest(
-                session_id=str(uuid4()),
-                owner_uid=owner_uid,
-                pid=pid,
-                process_start_ticks=process_start_ticks,
-                cgroup_path=cgroup_path,
-                state="preparing",
-                allocation=_allocation(allocation),
-                completed_steps=(),
+                session_id=str(uuid4()), owner_uid=owner_uid, pid=pid,
+                process_start_ticks=process_start_ticks, cgroup_path=cgroup_path,
+                state="preparing", allocation=_allocation(allocation), completed_steps=(),
             )
             self._assert_process(manifest)
             self.store.save(manifest)
-
             try:
                 for step in SETUP_STEPS:
                     self._assert_process(manifest)
                     self.backend.apply_step(step, manifest)
-                    # Persist ownership immediately after each successful,
-                    # create-only operation. A failed save triggers rollback.
-                    manifest = replace(
-                        manifest,
-                        completed_steps=manifest.completed_steps + (step,),
-                    )
+                    manifest = replace(manifest, completed_steps=manifest.completed_steps + (step,))
                     self.store.save(manifest)
                 manifest = replace(manifest, state="active")
                 self.store.save(manifest)
                 return manifest
             except Exception as setup_error:
                 remaining = manifest
-                rollback_errors: list[str] = []
+                rollback_error: Exception | None = None
+                # Preserve dependency order: if a removal fails, do not remove
+                # its prerequisites. That leaves a valid manifest for retry.
                 for step in reversed(remaining.completed_steps):
                     try:
                         self.backend.remove_step(step, remaining)
                         remaining = replace(
-                            remaining,
-                            completed_steps=tuple(
-                                item for item in remaining.completed_steps if item != step
-                            ),
+                            remaining, completed_steps=remaining.completed_steps[:-1],
                         )
                         self.store.save(remaining)
-                    except Exception as rollback_error:
-                        rollback_errors.append(f"{step}: {rollback_error}")
-                if rollback_errors:
+                    except Exception as exc:
+                        rollback_error = exc
+                        break
+                if rollback_error is not None:
                     remaining = replace(remaining, state="cleanup_pending")
                     try:
                         self.store.save(remaining)
                     except Exception as persist_error:
-                        rollback_errors.append(f"manifest persistence: {persist_error}")
+                        raise TransactionError(
+                            f"setup failed ({setup_error}); rollback failed ({rollback_error}); "
+                            f"could not persist cleanup state ({persist_error})"
+                        ) from setup_error
                     raise TransactionError(
-                        f"setup failed ({setup_error}); rollback incomplete: "
-                        + "; ".join(rollback_errors)
+                        f"setup failed ({setup_error}); rollback incomplete: {rollback_error}"
                     ) from setup_error
                 try:
                     self.store.delete(manifest.session_id)
@@ -191,28 +136,19 @@ class LinuxCaptureTransaction:
                 raise TransactionError(f"setup failed and was rolled back: {setup_error}") from setup_error
 
     def cleanup(self, session_id: str) -> None:
-        """Remove only manifest-recorded resources, in reverse dependency order."""
         with self._lock():
             manifest = self.store.read(session_id)
             manifest = replace(manifest, state="cleanup_pending")
             self.store.save(manifest)
-            errors: list[str] = []
             for step in reversed(manifest.completed_steps):
                 try:
                     self.backend.remove_step(step, manifest)
-                    manifest = replace(
-                        manifest,
-                        completed_steps=tuple(item for item in manifest.completed_steps if item != step),
-                    )
-                    self.store.save(manifest)
                 except Exception as exc:
-                    errors.append(f"{step}: {exc}")
-                    break
-            if errors:
-                raise TransactionError("cleanup incomplete: " + "; ".join(errors))
+                    raise TransactionError(f"cleanup incomplete at {step}: {exc}") from exc
+                manifest = replace(manifest, completed_steps=manifest.completed_steps[:-1])
+                self.store.save(manifest)
             self.store.delete(session_id)
 
     def status(self, session_id: str) -> OwnershipManifest:
-        """Read a consistent session snapshot while excluding concurrent updates."""
         with self._lock():
             return self.store.read(session_id)
