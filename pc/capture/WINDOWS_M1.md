@@ -9,7 +9,7 @@ The Windows capture prototype uses WinDivert FLOW and NETWORK layers through PyD
 - One FLOW handle filtered to the selected PID and UDP, with SNIFF and RECV_ONLY.
 - One NETWORK SNIFF handle per established selected-process UDP flow. Each NETWORK handle has an exact, bidirectional 5-tuple filter containing both endpoint addresses and UDP ports.
 
-The previous broad NETWORK `udp` sniffer has been removed. Nonmatching UDP packets are filtered at the WinDivert NETWORK layer and are not delivered to NetworkTap's user-space receive loop. A second packet-key comparison is performed before invoking the callback. The active per-flow handle count is bounded (default 128), and FLOW deletion closes the matching handle.
+The previous broad NETWORK `udp` sniffer has been removed. Nonmatching UDP packets are filtered at the WinDivert NETWORK layer and are not delivered to NetworkTap's user-space receive loop. A second packet-key comparison is performed before invoking the callback. The active per-flow handle count is bounded (default 128), and FLOW deletion closes the matching handle. A separate read-only parser now extracts validated UDP payloads and endpoint metadata from supported IPv4/IPv6 packets for future relay integration; it rejects fragments, unsupported IPv6 extension headers, and invalid UDP lengths.
 
 Both FLOW and NETWORK handles are observational: SNIFF means packets continue through the normal Windows network stack. No packet is dropped, rewritten, reinjected, or redirected by this increment.
 
@@ -19,7 +19,7 @@ Both FLOW and NETWORK handles are observational: SNIFF means packets continue th
 - **FLOW history:** WinDivert FLOW handles cannot report flow events that occurred before the handle was opened. Start capture before the game creates its UDP flows.
 - **Tuple identity:** NETWORK filters match the 5-tuple, not a PID. The PID association comes from the FLOW event that caused the handle to be opened. Tuple reuse and unusual shared-socket cases still require live Windows validation.
 - **Capacity:** when the configured active-flow limit is reached, additional flows are ignored rather than widening the filter.
-- **Driver/runtime validation:** CI uses fake handles and validates filter construction/lifecycle. It does not prove that a live WinDivert driver accepts every generated IPv4/IPv6 filter on the target Windows installation.
+- **Driver/runtime validation:** CI uses fake handles and validates filter construction/lifecycle plus synthetic IPv4/IPv6 UDP payload parsing. It does not prove that a live WinDivert driver accepts every generated IPv4/IPv6 filter on the target Windows installation.
 
 The filter builder uses WinDivert's documented IP/IPv6 address and UDP port filter fields. See the [WinDivert filter-language documentation](https://github.com/basil00/WinDivert/blob/master/doc/windivert.html#filter_language).
 
