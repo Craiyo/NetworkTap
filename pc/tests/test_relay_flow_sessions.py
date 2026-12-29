@@ -165,7 +165,7 @@ def _photon_fragment(sequence: int, number: int, offset: int, data: bytes) -> by
         + struct.pack(">I", 1)
         + fragment
     )
-    return b"\\x00\\x00\\x00\\x01" + bytes(8) + command
+    return bytes((0, 0, 0, 1)) + bytes(8) + command
 
 
 def test_real_relay_processor_releases_fragment_tokens_in_arrival_order() -> None:
