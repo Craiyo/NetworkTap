@@ -118,6 +118,9 @@ class RelayPacketCorrelator:
         del self._pending[key]
         return correlated
 
+    def pending_tokens(self) -> tuple[Any, ...]:
+        return tuple(token for segment in self._pending.values() for token in segment.tokens)
+
     @property
     def pending_segment_count(self) -> int:
         return len(self._pending)
