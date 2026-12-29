@@ -152,3 +152,35 @@ def test_correlated_and_uncorrelated_modes_cannot_be_mixed() -> None:
         sessions.process_correlated(
             "flow", direction="client_to_upstream", payload=b"opaque", token="packet"
         )
+
+
+def _photon_fragment(sequence: int, number: int, offset: int, data: bytes) -> bytes:
+    import struct
+
+    fragment = struct.pack(">IIIII", sequence, 2, number, 4, offset) + data
+    command_length = 12 + len(fragment)
+    command = (
+        bytes((8, 3, 0, 0))
+        + struct.pack(">I", command_length)
+        + struct.pack(">I", 1)
+        + fragment
+    )
+    return b"\\x00\\x00\\x00\\x01" + bytes(8) + command
+
+
+def test_real_relay_processor_releases_fragment_tokens_in_arrival_order() -> None:
+    sessions = PerFlowRelaySessions()
+    first = _photon_fragment(70, 0, 0, b"ab")
+    second = _photon_fragment(70, 1, 2, b"cd")
+
+    assert sessions.process_correlated(
+        "real-flow", direction="client_to_upstream", payload=first, token="packet-1"
+    ) == []
+    outputs = sessions.process_correlated(
+        "real-flow", direction="client_to_upstream", payload=second, token="packet-2"
+    )
+    assert [(item.token, item.payload) for item in outputs] == [
+        ("packet-1", first),
+        ("packet-2", second),
+    ]
+    assert sessions.close("real-flow") is True
