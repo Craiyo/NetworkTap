@@ -131,7 +131,7 @@ def test_replace_udp_payload_updates_ipv4_and_udp_lengths() -> None:
     assert len(replaced) == len(packet) - 3 + len(b"translated-payload")
     assert int.from_bytes(replaced[2:4], "big") == len(replaced)
     assert int.from_bytes(replaced[24:26], "big") == len(replaced) - 20
-    assert replaced[26:28] == b"\\x00\\x00"
+    assert replaced[26:28] == bytes(2)
 
 
 def test_replace_udp_payload_rejects_non_udp_and_invalid_packet() -> None:
