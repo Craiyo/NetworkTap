@@ -41,11 +41,15 @@ def main() -> int:
             if SOURCE.resolve() not in source_path.parents or not source_path.is_file():
                 raise SystemExit(f"Missing source asset: {relative}")
             payload = source_path.read_bytes()
+            if relative_path.suffix.lower() == ".json":
+                # Normalize Git-for-Windows CRLF checkout conversion to the
+                # canonical LF bytes recorded by the Android asset manifest.
+                payload = payload.replace(b"\\r\\n", b"\\n")
             if len(payload) != entry.get("size") or hashlib.sha256(payload).hexdigest() != entry.get("sha256"):
                 raise SystemExit(f"Source asset integrity failure: {relative}")
             target = staging / relative_path
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(source_path, target)
+            target.write_bytes(payload)
 
         shutil.copyfile(manifest_path, staging / MANIFEST_NAME)
         if DESTINATION.exists():
