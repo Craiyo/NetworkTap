@@ -136,6 +136,7 @@ class UnixHelperServer:
         self.socket_mode = socket_mode
         self.allowed_group = allowed_group
         self._socket: socket.socket | None = None
+        self._socket_identity: tuple[int, int] | None = None
 
     def _validate_parent(self) -> None:
         parent = self.socket_path.parent
@@ -154,15 +155,15 @@ class UnixHelperServer:
         except FileNotFoundError:
             existing = None
         if existing is not None:
-            if not stat.S_ISSOCK(existing.st_mode) or existing.st_uid != 0:
-                raise PermissionError("refusing to replace a non-owned helper socket path")
-            self.socket_path.unlink()
+            raise FileExistsError("helper socket path already exists; refusing to replace it")
         server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM | socket.SOCK_CLOEXEC)
         try:
             server.bind(str(self.socket_path))
             os.chown(self.socket_path, 0, self.allowed_group if self.allowed_group is not None else -1)
             os.chmod(self.socket_path, self.socket_mode)
             server.listen(backlog)
+            bound = self.socket_path.lstat()
+            self._socket_identity = (bound.st_dev, bound.st_ino)
         except Exception:
             server.close()
             try:
@@ -194,7 +195,10 @@ class UnixHelperServer:
             self._socket = None
         try:
             info = self.socket_path.lstat()
-            if stat.S_ISSOCK(info.st_mode) and info.st_uid == 0:
+            if (stat.S_ISSOCK(info.st_mode) and info.st_uid == 0
+                    and self._socket_identity == (info.st_dev, info.st_ino)):
                 self.socket_path.unlink()
         except FileNotFoundError:
             pass
+        finally:
+            self._socket_identity = None
