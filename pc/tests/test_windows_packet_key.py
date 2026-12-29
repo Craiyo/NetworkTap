@@ -1,4 +1,5 @@
 import struct
+import pytest
 
 from networktap_pc.capture.windows.packet_key import parse_network_flow_key
 
@@ -122,7 +123,7 @@ def test_parse_udp_datagram_rejects_fragments_and_bad_udp_lengths():
 def test_replace_udp_payload_updates_ipv4_and_udp_lengths() -> None:
     from networktap_pc.capture.windows.packet_key import parse_udp_datagram, replace_udp_payload
 
-    packet = _udp_packet("192.0.2.1", 5000, "198.51.100.2", 6000, b"old")
+    packet = ipv4_udp_payload(b"old", sport=5000, dport=6000)
     replaced = replace_udp_payload(packet, b"translated-payload")
     parsed = parse_udp_datagram(replaced)
     assert parsed is not None
