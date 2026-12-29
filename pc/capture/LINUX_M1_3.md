@@ -43,9 +43,10 @@ created. No helper currently executes this allocation.
 
 ## Safety boundary
 
-These modules are read-only. They do not create interfaces, write nftables
-rules, add routes, change sysctls, create cgroups, or persist state. They cannot
-enable capture.
+The preflight and inventory modules are read-only: they do not create
+interfaces, write nftables rules, add routes, change sysctls, or create
+cgroups. The ownership store persists validated session metadata only; it does
+not perform network mutations or enable capture.
 
 The privilege check is explicit because the eventual helper will be a narrowly
 scoped privileged component. The desktop UI and packet processing remain
@@ -88,12 +89,25 @@ out-of-order or impossible ownership steps, and oversized/non-UTF-8 input.
 It contains no shell commands or arbitrary cleanup paths. This is a schema
 and validation layer only: it does not write manifests or remove resources.
 
-The future persistence layer must use a root-owned non-user-writable directory,
-exclusive file creation, restrictive permissions, atomic replacement,
-file/directory fsync, and symlink-safe directory handling. A cleanup operation
-must revalidate every recorded resource against live kernel state before
-deleting it; a manifest alone is not sufficient proof that a resource still
-belongs to the session.
+`OwnershipManifestStore` now persists validated manifests in a pre-created
+trusted directory. It opens the directory without following a final-component
+symlink, requires the configured owner and mode 0700, opens manifest files
+with `O_NOFOLLOW`, and requires regular files owned by the expected UID with
+mode 0600. Writes use exclusive random temporary files, complete-write loops,
+file fsync, same-directory atomic rename, and directory fsync. Reads are size
+bounded and re-validate both the schema and filename/session identity. Delete
+validates the file before unlinking it.
+
+The directory must be provisioned by the installer or service manager (for
+production, root-owned with mode 0700); the store intentionally does not create
+or repair privileged directories. Tests inject the expected owner UID and use
+a private temporary directory. The store does not provide inter-process
+transaction locking; the future helper must serialize writes and resource
+transactions before using it.
+
+A cleanup operation must revalidate every recorded resource against live
+kernel state before deleting it; a manifest alone is not sufficient proof
+that a resource still belongs to the session.
 
 ## Next increment
 
