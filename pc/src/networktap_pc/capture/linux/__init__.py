@@ -32,12 +32,13 @@ from networktap_pc.capture.linux.resource_inventory import (
 )
 from networktap_pc.capture.linux.routing_plan import ProcessRoutingPlan, build_process_routing_plan
 from networktap_pc.capture.linux.systemd_scope import ScopeIdentity, SystemdScopeError, SystemdUserScope
+from networktap_pc.capture.linux.transaction import LinuxCaptureTransaction, TransactionError
 from networktap_pc.capture.linux.tun import CapturedDatagram, FlowKey, LinuxTunDevice, parse_udp_packet
 
 __all__ = [
     "CapturedDatagram", "CleanupRequest", "FlowKey", "LinuxPreflightReport", "LinuxTunDevice",
-    "ManifestAllocation", "OwnershipManifest", "OwnershipManifestStore", "PreflightCheck", "ProcessRoutingPlan", "ResourceAllocation", "ResourceInventory",
-    "ScopeIdentity", "ScopedProcess", "SetupRequest", "StatusRequest", "SystemdScopeError", "SystemdUserScope",
+    "LinuxCaptureTransaction", "ManifestAllocation", "OwnershipManifest", "OwnershipManifestStore", "PreflightCheck", "ProcessRoutingPlan", "ResourceAllocation", "ResourceInventory",
+    "ScopeIdentity", "ScopedProcess", "SetupRequest", "StatusRequest", "SystemdScopeError", "SystemdUserScope", "TransactionError",
     "allocate_networktap_resources", "build_process_routing_plan",
     "inspect_scope_processes", "is_pid_in_scope", "parse_resource_inventory",
     "parse_helper_request", "parse_ownership_manifest", "parse_udp_packet", "read_resource_inventory", "read_scope_pids",
