@@ -32,6 +32,7 @@ class _FlowSession:
         self.closed = False
         self.packets_processed = 0
         self.failure_reason: str | None = None
+        self.error_reported = False
 
     def process(self, *, direction: str, payload: bytes) -> list[bytes]:
         with self.lock:
@@ -68,6 +69,13 @@ class _FlowSession:
                 self.failed = True
                 self.failure_reason = "finalize_error"
                 return False
+
+    def mark_error_reported(self) -> bool:
+        with self.lock:
+            if self.error_reported:
+                return False
+            self.error_reported = True
+            return True
 
     def snapshot(self) -> RelayFlowSnapshot:
         with self.lock:
@@ -126,7 +134,7 @@ class PerFlowRelaySessions:
         try:
             return session.process(direction=direction, payload=payload)
         except RelayFlowError as exc:
-            if session.failed:
+            if session.failed and session.mark_error_reported():
                 self._report_error(flow_key, session.failure_reason or "processing_failed")
             raise
 
