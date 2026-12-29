@@ -22,10 +22,13 @@ def make_proc_fixture(tmp_path, *, pid=4321, uid=1000, start_ticks=98765):
         f"Name:\talbion\nUid:\t{uid}\t{uid}\t{uid}\t{uid}\n"
     )
     (proc / "cgroup").write_text("0::/user.slice/game.scope\n")
-    return proc_root, cgroup_root, scope
+    executable = tmp_path / "albion-game"
+    executable.write_text("binary-placeholder")
+    (proc / "exe").symlink_to(executable)
+    return proc_root, cgroup_root, scope, executable
 
 
-def test_inspect_process_identity_derives_uid_starttime_and_cgroup(tmp_path):
+def test_inspect_process_identity_derives_uid_starttime_cgroup_and_executable(tmp_path):
     proc_root, cgroup_root, scope, executable = make_proc_fixture(tmp_path)
     identity = inspect_process_identity(
         4321, expected_uid=1000, proc_root=proc_root, cgroup_root=cgroup_root,
@@ -33,7 +36,8 @@ def test_inspect_process_identity_derives_uid_starttime_and_cgroup(tmp_path):
     assert identity.pid == 4321
     assert identity.owner_uid == 1000
     assert identity.start_ticks == 98765
-    assert identity.cgroup_path == str(scope)\n    assert identity.executable == str(executable)
+    assert identity.cgroup_path == str(scope)
+    assert identity.executable == str(executable)
 
 
 def test_inspect_process_rejects_wrong_peer_uid(tmp_path):
@@ -45,7 +49,7 @@ def test_inspect_process_rejects_wrong_peer_uid(tmp_path):
 
 
 def test_inspect_process_rejects_non_unified_cgroup(tmp_path):
-    proc_root, cgroup_root, _ = make_proc_fixture(tmp_path)
+    proc_root, cgroup_root, _, _ = make_proc_fixture(tmp_path)
     (proc_root / "4321" / "cgroup").write_text("2:cpu:/user.slice/game.scope\n")
     with pytest.raises(ValueError, match="unified cgroup"):
         inspect_process_identity(
@@ -54,7 +58,7 @@ def test_inspect_process_rejects_non_unified_cgroup(tmp_path):
 
 
 def test_pidfd_verifier_detects_process_identity_change(tmp_path, monkeypatch):
-    proc_root, cgroup_root, scope = make_proc_fixture(tmp_path)
+    proc_root, cgroup_root, scope, _ = make_proc_fixture(tmp_path)
     read_fd, write_fd = os.pipe()
     monkeypatch.setattr(os, "pidfd_open", lambda _pid, _flags: os.dup(read_fd))
     try:
@@ -66,10 +70,8 @@ def test_pidfd_verifier_detects_process_identity_change(tmp_path, monkeypatch):
             assert process.verify(
                 identity.pid, identity.start_ticks, identity.cgroup_path, identity.owner_uid,
             )
-            # A PID that now describes a different start-time is not the same process.
-            stat_path = proc_root / "4321" / "stat"
             fields = ["S"] + ["0"] * 18 + ["11111"]
-            stat_path.write_text("4321 (Albion (Game)) " + " ".join(fields))
+            (proc_root / "4321" / "stat").write_text("4321 (Albion (Game)) " + " ".join(fields))
             assert not process.verify(
                 identity.pid, identity.start_ticks, identity.cgroup_path, identity.owner_uid,
             )
@@ -81,7 +83,7 @@ def test_pidfd_verifier_detects_process_identity_change(tmp_path, monkeypatch):
 
 
 def test_pidfd_detects_exit(tmp_path, monkeypatch):
-    proc_root, cgroup_root, _ = make_proc_fixture(tmp_path)
+    proc_root, cgroup_root, _, _ = make_proc_fixture(tmp_path)
     read_fd, write_fd = os.pipe()
     monkeypatch.setattr(os, "pidfd_open", lambda _pid, _flags: os.dup(read_fd))
     try:
