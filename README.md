@@ -1,12 +1,12 @@
-# Phone Radar
+# NetworkTap
 
-Phone Radar is being organized as a multi-platform project.
+NetworkTap is a multi-platform Albion Online network radar project.
 
 ## Repository layout
 
-- **`android/`** — existing Android application, resources, decompiled sources, Smali, and Python modules.
-- **`pc/`** — desktop/PC application workspace.
+- **`android/`** — existing Android application and its Android-specific VPN service, resources, decompiled sources, and packaged Python modules. This implementation is preserved independently.
+- **`pc/`** — cross-platform Windows and Linux desktop implementation.
 
-Platform-specific implementations belong in their respective directories. Shared protocol or domain logic can be extracted into a common module later when its platform dependencies are understood.
+The PC application will reuse the existing Photon decoding, relay processing, event model, and radar-state logic where their platform dependencies permit. Operating-system traffic capture, redirection, permissions, and desktop UI remain platform-specific.
 
-See each platform directory's README for its current status.
+See [PC architecture](pc/ARCHITECTURE.md) for the initial design and [PC README](pc/README.md) for development status.
