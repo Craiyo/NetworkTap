@@ -1,4 +1,3 @@
-import json
 import os
 import socket
 from types import SimpleNamespace
@@ -41,7 +40,10 @@ class FakeTransaction:
 
     def setup(self, **kwargs):
         self.setup_args = kwargs
-        return SimpleNamespace(session_id="123e4567-e89b-12d3-a456-426614174000", state="active")
+        return SimpleNamespace(
+            session_id="123e4567-e89b-12d3-a456-426614174000",
+            state="active",
+        )
 
     def status(self, session_id):
         return SimpleNamespace(
@@ -78,6 +80,7 @@ def test_helper_setup_binds_request_to_peer_uid_and_allowlisted_executable(tmp_p
         "process_start_ticks": 987,
         "cgroup_path": "/sys/fs/cgroup/user.slice/game.scope",
     }
+    assert callable(transaction.setup_args["verify_process"])
 
 
 def test_helper_rejects_non_allowlisted_launcher(tmp_path):
@@ -104,7 +107,7 @@ def test_helper_rejects_non_allowlisted_launcher(tmp_path):
     assert transaction.setup_args is None
 
 
-def test_helper_rejects_empty_executable_allowlist(tmp_path):
+def test_helper_rejects_empty_executable_allowlist():
     with pytest.raises(ValueError, match="at least one"):
         LinuxHelperService(
             store=FakeStore(None), transaction=FakeTransaction(),
@@ -138,12 +141,13 @@ def test_request_reader_rejects_multiple_requests():
 def test_socket_parent_must_be_root_owned_directory(tmp_path):
     parent = tmp_path / "service"
     parent.mkdir()
-    server = UnixHelperServer(
-        LinuxHelperService(
-            store=FakeStore(None), transaction=FakeTransaction(),
-            allowed_executables={str((tmp_path / "exe").write_text("x") or (tmp_path / "exe"))},
-        ),
-        socket_path=parent / "helper.sock",
+    executable = tmp_path / "Albion-Online"
+    executable.write_text("test executable")
+    service = LinuxHelperService(
+        store=FakeStore(None),
+        transaction=FakeTransaction(),
+        allowed_executables={str(executable)},
     )
+    server = UnixHelperServer(service, socket_path=parent / "helper.sock")
     with pytest.raises(PermissionError, match="root-owned"):
         server._validate_parent()
