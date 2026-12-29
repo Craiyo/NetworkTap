@@ -109,6 +109,30 @@ A cleanup operation must revalidate every recorded resource against live
 kernel state before deleting it; a manifest alone is not sufficient proof
 that a resource still belongs to the session.
 
+
+## Fixed-step transaction orchestration
+
+LinuxCaptureTransaction coordinates setup, rollback, status and cleanup under
+an exclusive advisory lock stored in the trusted manifest directory. It takes
+a fresh resource inventory while holding that lock, allocates identifiers,
+checks the supplied process identity/cgroup verifier before setup and again
+before each fixed step, and persists the manifest after every successful step.
+The eight steps are fixed in code; callers cannot supply commands or scripts.
+
+On setup failure it removes only steps already recorded in the manifest, in
+reverse order. If rollback itself fails, the manifest remains in
+cleanup_pending with the resources still recorded for a later retry. Cleanup
+also proceeds in reverse order and persists each successful removal.
+
+The backend is an intentionally narrow trusted interface, not an implemented
+privileged adapter. Each apply operation must be atomic and create-only; it
+must fail rather than replace a pre-existing resource. Each removal must be
+idempotent and independently prove ownership against live kernel state before
+deleting anything. The coordinator never runs subprocesses, creates a TUN,
+changes routes, or writes nftables. The future helper still needs peer
+authentication, PIDFD-based process validation, cgroup derivation, kernel
+backend implementation, failure/race testing, and crash-window reconciliation.
+
 ## Next increment
 
 Implement the privileged transaction engine with a lock, exact ownership
