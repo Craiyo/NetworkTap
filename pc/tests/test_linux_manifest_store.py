@@ -96,6 +96,10 @@ def test_rejects_manifest_with_wrong_mode(store_dir):
 def test_rejects_mismatched_manifest_identity(store_dir):
     other = "123e4567-e89b-42d3-a456-426614174001"
     with OwnershipManifestStore(store_dir, expected_owner_uid=os.getuid()) as store:
-        store.save(sample_manifest(other))
-        with pytest.raises(ValueError):
+        import json
+        payload = sample_manifest(other).as_dict()
+        entry = store_dir / f"{SESSION}.json"
+        entry.write_text(json.dumps(payload))
+        entry.chmod(0o600)
+        with pytest.raises(ValueError, match="filename/session ID mismatch"):
             store.read(SESSION)
