@@ -42,3 +42,78 @@ def test_reject_fragment_and_non_udp_tcp():
 def test_reject_truncated_and_invalid():
     assert parse_network_flow_key(b"") is None
     assert parse_network_flow_key(b"\\x45" * 10) is None
+
+
+def ipv4_udp_payload(payload=b"hello", *, options=b"", src="192.0.2.1", dst="198.51.100.2", sport=40000, dport=5055):
+    import ipaddress
+    udp = struct.pack("!HHHH", sport, dport, 8 + len(payload), 0) + payload
+    header_length = 20 + len(options)
+    assert header_length % 4 == 0
+    header = bytearray(header_length)
+    header[0] = 0x40 | (header_length // 4)
+    struct.pack_into("!H", header, 2, header_length + len(udp))
+    header[8] = 64
+    header[9] = 17
+    header[12:16] = ipaddress.ip_address(src).packed
+    header[16:20] = ipaddress.ip_address(dst).packed
+    header[20:] = options
+    return bytes(header) + udp
+
+
+def ipv6_udp_payload(payload=b"hello"):
+    import ipaddress
+    udp = struct.pack("!HHHH", 40000, 5055, 8 + len(payload), 0) + payload
+    header = struct.pack(
+        "!IHBB16s16s",
+        6 << 28, len(udp), 17, 64,
+        ipaddress.IPv6Address("2001:db8::1").packed,
+        ipaddress.IPv6Address("2001:db8::2").packed,
+    )
+    return header + udp
+
+
+def test_parse_udp_datagram_extracts_ipv4_payload_and_tuple():
+    from networktap_pc.capture.windows.packet_key import parse_udp_datagram
+
+    parsed = parse_udp_datagram(ipv4_udp_payload(b"albion"))
+    assert parsed is not None
+    assert parsed.payload == b"albion"
+    assert parsed.source_address == "192.0.2.1"
+    assert parsed.destination_address == "198.51.100.2"
+    assert (parsed.source_port, parsed.destination_port) == (40000, 5055)
+    assert parsed.ip_version == 4
+    assert parsed.flow_key == parse_network_flow_key(ipv4_udp())
+
+
+def test_parse_udp_datagram_supports_ipv4_options():
+    from networktap_pc.capture.windows.packet_key import parse_udp_datagram
+
+    parsed = parse_udp_datagram(ipv4_udp_payload(b"option-data", options=b"\\x01\\x01\\x01\\x00"))
+    assert parsed is not None
+    assert parsed.payload == b"option-data"
+
+
+def test_parse_udp_datagram_supports_ipv6_base_header():
+    from networktap_pc.capture.windows.packet_key import parse_udp_datagram
+
+    parsed = parse_udp_datagram(ipv6_udp_payload(b"ipv6-payload"))
+    assert parsed is not None
+    assert parsed.payload == b"ipv6-payload"
+    assert parsed.ip_version == 6
+    assert parsed.source_address == "2001:db8::1"
+
+
+def test_parse_udp_datagram_rejects_fragments_and_bad_udp_lengths():
+    from networktap_pc.capture.windows.packet_key import parse_udp_datagram
+
+    fragmented = bytearray(ipv4_udp_payload(b"fragment"))
+    struct.pack_into("!H", fragmented, 6, 0x2000)
+    assert parse_udp_datagram(bytes(fragmented)) is None
+
+    too_short = bytearray(ipv4_udp_payload(b"bad"))
+    struct.pack_into("!H", too_short, 24, 7)
+    assert parse_udp_datagram(bytes(too_short)) is None
+
+    too_long = bytearray(ipv4_udp_payload(b"bad"))
+    struct.pack_into("!H", too_long, 24, 200)
+    assert parse_udp_datagram(bytes(too_long)) is None
