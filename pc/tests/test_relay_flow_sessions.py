@@ -212,3 +212,22 @@ def test_failed_correlated_packet_is_returned_as_unresolved_token_on_close() -> 
     assert result.failed is True
     assert result.finalized is False
     assert result.pending_tokens == ("failed-packet",)
+
+
+def test_close_detailed_reports_incomplete_processor_finalization() -> None:
+    class IncompleteProcessor(FakeProcessor):
+        def finalize(self) -> bool:
+            self.finalized += 1
+            return False
+
+    errors: list[tuple[str, str]] = []
+    processor = IncompleteProcessor("flow")
+    sessions = PerFlowRelaySessions(
+        processor_factory=lambda _key: processor,
+        on_error=lambda key, reason: errors.append((key, reason)),
+    )
+    sessions.process("flow", direction="client_to_upstream", payload=b"opaque")
+    result = sessions.close_detailed("flow")
+    assert result.finalized is False
+    assert result.failed is True
+    assert errors == [("flow", "incomplete_stream")]
