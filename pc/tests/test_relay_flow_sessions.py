@@ -129,3 +129,26 @@ def test_processor_creation_failure_is_tombstoned_until_flow_close() -> None:
     with pytest.raises(RelayFlowError, match="raw forwarding is prohibited"):
         sessions.process("flow", direction="client_to_upstream", payload=b"packet")
     assert attempts == ["flow", "flow"]
+
+
+def test_correlated_api_returns_original_packet_token_with_translated_payload() -> None:
+    processor = FakeProcessor("flow")
+    sessions = PerFlowRelaySessions(processor_factory=lambda _key: processor)
+    token = object()
+
+    outputs = sessions.process_correlated(
+        "flow", direction="client_to_upstream", payload=b"opaque datagram", token=token
+    )
+    assert len(outputs) == 1
+    assert outputs[0].token is token
+    assert outputs[0].payload == b"flow:opaque datagram"
+
+
+def test_correlated_and_uncorrelated_modes_cannot_be_mixed() -> None:
+    processor = FakeProcessor("flow")
+    sessions = PerFlowRelaySessions(processor_factory=lambda _key: processor)
+    sessions.process("flow", direction="client_to_upstream", payload=b"opaque")
+    with pytest.raises(RelayFlowError, match="cannot mix"):
+        sessions.process_correlated(
+            "flow", direction="client_to_upstream", payload=b"opaque", token="packet"
+        )
