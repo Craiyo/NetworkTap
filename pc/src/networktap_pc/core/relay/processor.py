@@ -60,8 +60,6 @@ class RelayPhotonCryptoTransport:
                     self._transport_was_rewritten = True
                 if self._strict_transport and result.transport_stream_lost:
                     raise RelayPhotonTransportDesync("delayed fragment transport packets were retired before completion")
-                if self._strict_transport and any(event.get("status") == "fragment_rejected" for event in result.events):
-                    raise RelayPhotonTransportDesync("Photon fragment was rejected; packet correlation is no longer safe")
                 if self._strict_transport and self._transport_was_rewritten and any(_is_missing_translation_keys(event) for event in result.events):
                     raise RelayPhotonTransportDesync("encrypted payload cannot be translated after active transport rewrite")
                 return output_payloads
