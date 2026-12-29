@@ -7,6 +7,8 @@ from dataclasses import dataclass
 import threading
 from typing import TYPE_CHECKING, Any
 
+from networktap_pc.core.relay.packet_correlation import CorrelatedRelayOutput, RelayPacketCorrelator
+
 if TYPE_CHECKING:
     from networktap_pc.core.relay.processor import RelayPhotonProcessor
 
@@ -33,13 +35,34 @@ class _FlowSession:
         self.packets_processed = 0
         self.failure_reason: str | None = None
         self.error_reported = False
+        self.correlation = RelayPacketCorrelator()
+        self.mode: str | None = None
+
+    def _check_mode(self, mode: str) -> None:
+        if self.mode not in (None, mode):
+            raise RelayFlowError("cannot mix correlated and uncorrelated processing in one flow")
+        self.mode = mode
+
+    def _check_available(self) -> None:
+        if self.failed:
+            raise RelayFlowError("flow has failed")
+        if self.closed:
+            raise RelayFlowError("flow is closed")
+
+    def _fail(self, exc: Exception) -> None:
+        self.failed = True
+        self.failure_reason = type(exc).__name__
+        self.correlation.clear()
+        try:
+            self.processor.finalize()
+        except Exception:
+            pass
+        self.closed = True
 
     def process(self, *, direction: str, payload: bytes) -> list[bytes]:
         with self.lock:
-            if self.failed:
-                raise RelayFlowError("flow has failed")
-            if self.closed:
-                raise RelayFlowError("flow is closed")
+            self._check_available()
+            self._check_mode("payload")
             try:
                 outputs = self.processor.process_packets(direction=direction, payload=bytes(payload))
                 if not isinstance(outputs, list) or any(not isinstance(item, bytes) for item in outputs):
@@ -47,14 +70,33 @@ class _FlowSession:
                 self.packets_processed += 1
                 return outputs
             except Exception as exc:
-                self.failed = True
-                self.failure_reason = type(exc).__name__
-                try:
-                    self.processor.finalize()
-                except Exception:
-                    pass
-                self.closed = True
+                self._fail(exc)
                 raise RelayFlowError("flow processing failed; raw forwarding is prohibited") from exc
+
+    def process_correlated(
+        self, *, direction: str, payload: bytes, token: Any
+    ) -> list[CorrelatedRelayOutput]:
+        with self.lock:
+            self._check_available()
+            self._check_mode("correlated")
+            try:
+                raw_payload = bytes(payload)
+                outputs = self.processor.process_packets(direction=direction, payload=raw_payload)
+                if not isinstance(outputs, list) or any(not isinstance(item, bytes) for item in outputs):
+                    raise TypeError("processor must return a list of byte payloads")
+                correlated = self.correlation.correlate(
+                    direction=direction,
+                    input_payload=raw_payload,
+                    input_token=token,
+                    output_payloads=outputs,
+                )
+                self.packets_processed += 1
+                return correlated
+            except Exception as exc:
+                self._fail(exc)
+                raise RelayFlowError(
+                    "flow correlation or processing failed; raw forwarding is prohibited"
+                ) from exc
 
     def close(self) -> bool:
         with self.lock:
@@ -63,6 +105,7 @@ class _FlowSession:
             if self.closed:
                 return True
             self.closed = True
+            self.correlation.clear()
             try:
                 return bool(self.processor.finalize())
             except Exception:
@@ -90,9 +133,9 @@ class _FlowSession:
 class PerFlowRelaySessions:
     """Create one independent Photon processor per flow, with bounded capacity.
 
-    The manager does not decide how returned payloads map to WinDivert packet
-    handles. A transport adapter must preserve packet ordering and retain any
-    original datagrams whose translated output is delayed by Photon fragments.
+    Use process_correlated() in a packet-diversion adapter. Its opaque token
+    travels with the original packet handle and is returned with each translated
+    payload, including packets released after delayed Photon fragment assembly.
     """
 
     def __init__(
@@ -116,32 +159,57 @@ class PerFlowRelaySessions:
 
         return RelayPhotonProcessor(on_event=lambda _event: None, strict_transport=True)
 
+    def _get_or_create(self, flow_key: Hashable) -> _FlowSession:
+        with self._lock:
+            session = self._sessions.get(flow_key)
+            if session is not None:
+                return session
+            if len(self._sessions) >= self._max_flows:
+                raise RelayFlowError("active flow capacity reached")
+            try:
+                processor = self._factory(flow_key)
+            except Exception as exc:
+                session = _FlowSession(flow_key, None)
+                session.failed = True
+                session.closed = True
+                session.failure_reason = type(exc).__name__
+                self._sessions[flow_key] = session
+                session.mark_error_reported()
+                self._report_error(flow_key, session.failure_reason)
+                raise RelayFlowError(
+                    "could not create flow processor; raw forwarding is prohibited"
+                ) from exc
+            session = _FlowSession(flow_key, processor)
+            self._sessions[flow_key] = session
+            return session
+
     def process(self, flow_key: Hashable, *, direction: str, payload: bytes) -> list[bytes]:
         if direction not in ("client_to_upstream", "upstream_to_client"):
             raise ValueError("unsupported relay direction")
-        with self._lock:
-            session = self._sessions.get(flow_key)
-            if session is None:
-                if len(self._sessions) >= self._max_flows:
-                    raise RelayFlowError("active flow capacity reached")
-                try:
-                    processor = self._factory(flow_key)
-                except Exception as exc:
-                    session = _FlowSession(flow_key, None)
-                    session.failed = True
-                    session.closed = True
-                    session.failure_reason = type(exc).__name__
-                    self._sessions[flow_key] = session
-                    session.mark_error_reported()
-                    self._report_error(flow_key, session.failure_reason)
-                    raise RelayFlowError("could not create flow processor; raw forwarding is prohibited") from exc
-                session = _FlowSession(flow_key, processor)
-                self._sessions[flow_key] = session
+        session = self._get_or_create(flow_key)
         try:
             return session.process(direction=direction, payload=payload)
-        except RelayFlowError as exc:
+        except RelayFlowError:
             if session.failed and session.mark_error_reported():
                 self._report_error(flow_key, session.failure_reason or "processing_failed")
+            raise
+
+    def process_correlated(
+        self,
+        flow_key: Hashable,
+        *,
+        direction: str,
+        payload: bytes,
+        token: Any,
+    ) -> list[CorrelatedRelayOutput]:
+        if direction not in ("client_to_upstream", "upstream_to_client"):
+            raise ValueError("unsupported relay direction")
+        session = self._get_or_create(flow_key)
+        try:
+            return session.process_correlated(direction=direction, payload=payload, token=token)
+        except RelayFlowError:
+            if session.failed and session.mark_error_reported():
+                self._report_error(flow_key, session.failure_reason or "correlation_failed")
             raise
 
     def close(self, flow_key: Hashable) -> bool:
