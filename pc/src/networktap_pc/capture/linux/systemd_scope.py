@@ -81,7 +81,7 @@ class SystemdUserScope:
             except SystemdScopeError as exc:
                 last_error = str(exc)
             time.sleep(0.1)
-        self.stop()
+        self.stop(terminate=True)
         raise SystemdScopeError(f"timed out waiting for a populated launcher cgroup: {last_error}")
 
     def _read_identity(self) -> ScopeIdentity:
@@ -138,6 +138,7 @@ class SystemdUserScope:
                     ["systemctl", "--user", "stop", self.unit],
                     check=True, capture_output=True, text=True, timeout=10,
                 )
+                self._runner.wait(timeout=10)
             except (OSError, subprocess.SubprocessError) as exc:
                 raise SystemdScopeError(f"could not stop launcher scope: {exc}") from exc
         if self._runner is not None and self._runner.poll() is None and not terminate:
