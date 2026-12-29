@@ -7,7 +7,7 @@ Cross-platform desktop implementation for Windows and Linux.
 - **M0 — core extraction:** implemented. Protocol-parity validation is still outstanding; sanitized golden Photon packet fixtures and replay comparisons against Android are required before claiming parity.
 - **M1 — Linux capture:** foundational prototype remains on the separate `m1.3/debian-capability-preflight` branch. Linux development is paused; this Windows branch does not alter it.
 - **Windows M1 — observation prototype:** added a bounded FLOW-to-NETWORK UDP attribution table, conservative 5-tuple parser, and a PyDivert SNIFF-mode monitor. It is not yet a production capture or relay.
-- **P1 — radar domain port (in progress):** added desktop `RadarState`, `RadarDomainRouter`, bounded catalog parsing, and Android-vs-PC differential tests for marker snapshots, entity updates, zone resets, expiration, and catalog validation. The Android transport adapter and Android packaging are not copied.
+- **P1 — radar domain port:** implemented desktop `RadarState`, `RadarDomainRouter`, bounded catalog parsing, and Android-vs-PC differential tests covering entity lifecycles, resource batches/depletion, player health/equipment/mount/item power, removals, reference cleanup, TTL boundaries, capacity, malformed input, snapshots, and catalog validation. The Android transport adapter and Android packaging are not copied.
 - **Not ready for live capture:** no privileged setup helper, route installation, bidirectional UDP relay, packet reinjection pipeline, or end-to-end connectivity validation is included yet. Do not manually apply the generated routing plan.
 
 See [Windows M1 notes](capture/WINDOWS_M1.md) for the current Windows scope and limitations. Linux work is documented in the separate Linux branch.
@@ -50,13 +50,12 @@ Tests are configured in GitHub Actions for Python 3.11 and 3.12, plus a Windows-
 
 ## Next milestones
 
-1. Complete P1 radar-domain differential coverage, including all entity types, malformed input, TTL boundaries, and per-zone cleanup semantics.
-2. Port and package the catalog and map/icon assets for Windows (P2).
-3. Narrow Windows NETWORK observation to FLOW-attributed 5-tuples so unrelated UDP is not unnecessarily observed.
-4. Add actual Albion executable identity and process-lifetime validation before accepting a selected PID.
-5. Connect attributed UDP packets to the existing Photon processing core and implement a safe bidirectional relay.
-6. Add Windows integration tests using a real Albion client, including unrelated-process connectivity checks.
-7. Complete the PySide6 controller/UI and Windows packaging.
-8. Complete M0 protocol-parity fixtures and replay tests.
+1. Port and package the catalog and map/icon assets for Windows (P2).
+2. Narrow Windows NETWORK observation to FLOW-attributed 5-tuples so unrelated UDP is not unnecessarily observed.
+3. Add actual Albion executable identity and process-lifetime validation before accepting a selected PID.
+4. Connect attributed UDP packets to the existing Photon processing core and implement a safe bidirectional relay.
+5. Add Windows integration tests using a real Albion client, including unrelated-process connectivity checks.
+6. Complete the PySide6 controller/UI and Windows packaging.
+7. Complete M0 protocol-parity fixtures and replay tests.
 
 See [architecture](ARCHITECTURE.md) for the cross-platform capture and relay design.
