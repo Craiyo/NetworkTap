@@ -110,3 +110,22 @@ def test_invalid_direction_is_rejected_before_session_creation() -> None:
     with pytest.raises(ValueError, match="direction"):
         sessions.process("flow", direction="sideways", payload=b"x")
     assert sessions.active_count == 0
+
+
+def test_processor_creation_failure_is_tombstoned_until_flow_close() -> None:
+    attempts: list[str] = []
+
+    def factory(key: str) -> FakeProcessor:
+        attempts.append(key)
+        raise RuntimeError("factory unavailable")
+
+    sessions = PerFlowRelaySessions(processor_factory=factory)
+    with pytest.raises(RelayFlowError, match="raw forwarding is prohibited"):
+        sessions.process("flow", direction="client_to_upstream", payload=b"packet")
+    with pytest.raises(RelayFlowError, match="failed"):
+        sessions.process("flow", direction="client_to_upstream", payload=b"packet")
+    assert attempts == ["flow"]
+    assert sessions.close("flow") is False
+    with pytest.raises(RelayFlowError, match="raw forwarding is prohibited"):
+        sessions.process("flow", direction="client_to_upstream", payload=b"packet")
+    assert attempts == ["flow", "flow"]
