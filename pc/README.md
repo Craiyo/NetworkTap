@@ -6,7 +6,7 @@ Cross-platform desktop implementation for Windows and Linux.
 
 - **M0 — core extraction:** implemented. Protocol-parity validation is still outstanding; sanitized golden Photon packet fixtures and replay comparisons against Android are required before claiming parity.
 - **M1 — Linux capture:** foundational prototype implemented. It includes TUN device primitives, a systemd user-scope launcher, cgroup-v2 process inspection, PID membership revalidation, and a pure cgroup-scoped nftables/policy-routing plan generator.
-- **M1.3 — Debian-family preflight:** read-only capability detection, collision inventory/allocation, a strict versioned helper-request parser, ownership-manifest validation, and a symlink-resistant manifest persistence store are implemented. The store requires a pre-provisioned owner-controlled directory, uses 0700/0600 permissions, no-follow opens, atomic same-directory replacement, and fsync. The request parser accepts only setup-by-PID, status-by-session-ID, and cleanup-by-session-ID; it rejects arbitrary commands, paths, firewall scripts, unknown fields, duplicate keys, and oversized input. None of these components executes privileged network operations.
+- **M1.3 — Debian-family preflight:** read-only capability detection, collision inventory/allocation, a strict helper-request parser, ownership-manifest validation/persistence, and a fixed-step transaction coordinator are implemented. The coordinator serializes operations, rechecks process identity, persists each completed step, and rolls back or cleans up in reverse order. Its backend is an interface only; no privileged kernel operations are implemented or executed.
 - **Not ready for live capture:** no privileged transaction engine, route installation, bidirectional UDP relay, packet reinjection pipeline, or end-to-end connectivity validation is included yet. Do not manually apply the generated routing plan.
 
 See [M1 Linux capture notes](capture/LINUX_M1.md) and [M1.3 preflight notes](capture/LINUX_M1_3.md) for implementation details and limitations.
@@ -41,7 +41,7 @@ The runtime protocol dependency is PyCryptodome. PySide6 is an optional extra an
 
 ## Test coverage and limitations
 
-The current test suite includes baseline core smoke/regression tests and unit tests for Linux UDP packet decoding, malformed/truncated packet rejection, IPv4 fragment rejection, systemd-scope input and cgroup membership handling, process inspection, PID revalidation, routing-plan generation, read-only capability preflight, resource inventory parsing, mark-mask collision detection, allocation behavior, and strict helper-protocol and ownership-manifest validation/persistence.
+The current test suite includes baseline core smoke/regression tests and unit tests for Linux UDP packet decoding, malformed/truncated packet rejection, IPv4 fragment rejection, systemd-scope input and cgroup membership handling, process inspection, PID revalidation, routing-plan generation, read-only capability preflight, resource inventory parsing, mark-mask collision detection, allocation behavior, and strict helper-protocol, ownership-manifest validation/persistence, and transaction rollback/cleanup orchestration.
 
 Tests are configured in GitHub Actions for Python 3.11 and 3.12. A passing CI run for this branch has not yet been verified; run the workflow or `python -m pytest` locally before treating it as validated.
 
