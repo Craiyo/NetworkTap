@@ -6,6 +6,7 @@ from networktap_pc.capture.linux.helper_protocol import (
     StatusRequest,
     parse_helper_request,
 )
+from networktap_pc.capture.linux.manifest_store import OwnershipManifestStore
 from networktap_pc.capture.linux.ownership import (
     ManifestAllocation,
     OwnershipManifest,
@@ -35,7 +36,7 @@ from networktap_pc.capture.linux.tun import CapturedDatagram, FlowKey, LinuxTunD
 
 __all__ = [
     "CapturedDatagram", "CleanupRequest", "FlowKey", "LinuxPreflightReport", "LinuxTunDevice",
-    "ManifestAllocation", "OwnershipManifest", "PreflightCheck", "ProcessRoutingPlan", "ResourceAllocation", "ResourceInventory",
+    "ManifestAllocation", "OwnershipManifest", "OwnershipManifestStore", "PreflightCheck", "ProcessRoutingPlan", "ResourceAllocation", "ResourceInventory",
     "ScopeIdentity", "ScopedProcess", "SetupRequest", "StatusRequest", "SystemdScopeError", "SystemdUserScope",
     "allocate_networktap_resources", "build_process_routing_plan",
     "inspect_scope_processes", "is_pid_in_scope", "parse_resource_inventory",
