@@ -131,7 +131,7 @@ The relay pipeline should be transport-agnostic above the capture adapter:
 2. Resolve/create a flow object and its upstream UDP socket.
 3. Preserve direction and packet ordering for that flow.
 4. Pass payload bytes into the existing `RelayPhotonProcessor` using the matching direction.
-5. Forward each returned payload in order. If the processor delays a fragmented packet, do not forward it early.
+5. The current session manager returns each processor result in order (including an empty list while a fragment is incomplete or multiple payloads when emitted). The future capture adapter must retain the corresponding original packet handles and solve the exact delayed-fragment-to-output mapping before any divert/reinject path is enabled. Never forward a held original packet early or silently drop it.
 6. Publish normalized decrypted events through the existing event bridge/event bus.
 7. Convert accepted events into the existing bounded radar state and emit snapshots to the UI.
 8. On flow close, finalize processor state. If fragment/transport translation is incomplete or desynchronized, stop rewriting that flow and report a diagnostic; do not silently send an inconsistent stream.
