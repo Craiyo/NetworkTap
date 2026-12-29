@@ -89,7 +89,7 @@ def _cgroup_path(value: Any) -> str:
     path = PurePosixPath(value)
     if not path.is_absolute() or str(path) != value or _CGROUP_ROOT not in path.parents:
         raise ValueError("cgroup_path must be a canonical descendant of /sys/fs/cgroup")
-    if any(part in ("", ".", "..") for part in value.split("/")):
+    if any(part in ("", ".", "..") for part in value.split("/")[1:]):
         raise ValueError("cgroup_path contains an invalid component")
     return value
 
@@ -152,7 +152,7 @@ def parse_ownership_manifest(raw: str | bytes) -> OwnershipManifest:
     if not isinstance(uid, int) or isinstance(uid, bool) or uid < 0 or uid > 2**31 - 1:
         raise ValueError("owner_uid must be a non-negative 31-bit integer")
     state = value["state"]
-    if state not in _STATES:
+    if not isinstance(state, str) or state not in _STATES:
         raise ValueError("invalid manifest state")
     steps = value["completed_steps"]
     if not isinstance(steps, list) or any(not isinstance(step, str) for step in steps):
