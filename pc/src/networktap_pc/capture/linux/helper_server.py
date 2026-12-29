@@ -186,8 +186,7 @@ class UnixHelperServer:
                     response = self.service.handle(raw, peer_uid=peer_uid)
                 except Exception as exc:
                     response = {"ok": False, "error": type(exc).__name__, "message": str(exc)[:512]}
-                payload = json.dumps(response, separators=(",", ":")).encode("utf-8") + b"
-"
+                payload = json.dumps(response, separators=(",", ":")).encode("utf-8") + b"\n"
                 connection.sendall(payload)
 
     def close(self) -> None:
