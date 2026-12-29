@@ -3,7 +3,7 @@ from __future__ import annotations
 """Correlate delayed Photon fragment outputs with their original UDP packets."""
 
 from dataclasses import dataclass
-from typing import Hashable
+from typing import Any
 
 from networktap_pc.core.photon.split_dh import _fragment_commands
 
@@ -14,7 +14,7 @@ class RelayPacketCorrelationError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class CorrelatedRelayOutput:
-    token: Hashable
+    token: Any
     payload: bytes
 
 
@@ -55,7 +55,7 @@ class RelayPacketCorrelator:
         *,
         direction: str,
         input_payload: bytes,
-        input_token: Hashable,
+        input_token: Any,
         output_payloads: list[bytes],
     ) -> list[CorrelatedRelayOutput]:
         if direction not in ("client_to_upstream", "upstream_to_client"):
