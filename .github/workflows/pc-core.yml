@@ -54,4 +54,4 @@ jobs:
       - name: Verify wheel contains all radar assets
         run: python tools/check_wheel_assets.py
       - name: Run Windows-compatible unit tests
-        run: python -m pytest tests/test_core_smoke.py tests/test_android_pc_source_parity.py tests/test_android_pc_runtime_differential.py tests/test_android_pc_radar_domain.py tests/test_radar_assets.py tests/test_windows_flow_table.py tests/test_windows_packet_key.py tests/test_windows_windivert_monitor.py tests/test_windows_process_identity.py tests/test_relay_flow_sessions.py tests/test_relay_packet_correlation.py
+        run: python -m pytest tests/test_core_smoke.py tests/test_android_pc_source_parity.py tests/test_android_pc_runtime_differential.py tests/test_android_pc_radar_domain.py tests/test_radar_assets.py tests/test_windows_flow_table.py tests/test_windows_packet_key.py tests/test_windows_windivert_monitor.py tests/test_windows_process_identity.py tests/test_relay_flow_sessions.py tests/test_relay_packet_correlation.py tests/test_windows_windivert_packet.py
