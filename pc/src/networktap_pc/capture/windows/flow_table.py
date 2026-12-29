@@ -19,7 +19,8 @@ class Endpoint:
     port: int
 
     def __post_init__(self) -> None:
-        normalized = str(ipaddress.ip_address(self.address))
+        parsed = ipaddress.ip_address(self.address)
+        normalized = str(parsed.ipv4_mapped or parsed) if isinstance(parsed, ipaddress.IPv6Address) else str(parsed)
         if not 0 <= self.port <= 65535:
             raise ValueError("port must be between 0 and 65535")
         object.__setattr__(self, "address", normalized)
