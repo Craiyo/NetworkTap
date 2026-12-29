@@ -18,6 +18,13 @@ class RelayFlowError(RuntimeError):
 
 
 @dataclass(frozen=True, slots=True)
+class RelayFlowCloseResult:
+    finalized: bool
+    failed: bool
+    pending_tokens: tuple[Any, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RelayFlowSnapshot:
     flow_key: Hashable
     failed: bool
@@ -62,6 +69,7 @@ class _FlowSession:
         self.error_reported = False
         self.correlation = RelayPacketCorrelator()
         self.mode: str | None = None
+        self.failed_pending_tokens: list[Any] = []
 
     def _check_mode(self, mode: str) -> None:
         if self.mode not in (None, mode):
@@ -74,9 +82,12 @@ class _FlowSession:
         if self.closed:
             raise RelayFlowError("flow is closed")
 
-    def _fail(self, exc: Exception) -> None:
+    def _fail(self, exc: Exception, *, current_token: Any = None) -> None:
         self.failed = True
         self.failure_reason = type(exc).__name__
+        self.failed_pending_tokens.extend(self.correlation.pending_tokens())
+        if current_token is not None:
+            self.failed_pending_tokens.append(current_token)
         self.correlation.clear()
         try:
             self.processor.finalize()
@@ -118,25 +129,37 @@ class _FlowSession:
                 self.packets_processed += 1
                 return correlated
             except Exception as exc:
-                self._fail(exc)
+                self._fail(exc, current_token=token)
                 raise RelayFlowError(
                     "flow correlation or processing failed; raw forwarding is prohibited"
                 ) from exc
 
-    def close(self) -> bool:
+    def close_detailed(self) -> RelayFlowCloseResult:
         with self.lock:
-            if self.closed and self.failed:
-                return False
+            pending = tuple(self.failed_pending_tokens) + self.correlation.pending_tokens()
             if self.closed:
-                return True
+                return RelayFlowCloseResult(
+                    finalized=not self.failed and not pending,
+                    failed=self.failed,
+                    pending_tokens=pending,
+                )
             self.closed = True
             self.correlation.clear()
             try:
-                return bool(self.processor.finalize())
+                finalized = bool(self.processor.finalize())
             except Exception:
                 self.failed = True
                 self.failure_reason = "finalize_error"
-                return False
+                finalized = False
+            return RelayFlowCloseResult(
+                finalized=finalized,
+                failed=self.failed,
+                pending_tokens=pending,
+            )
+
+    def close(self) -> bool:
+        result = self.close_detailed()
+        return result.finalized and not result.pending_tokens
 
     def mark_error_reported(self) -> bool:
         with self.lock:
@@ -235,23 +258,28 @@ class PerFlowRelaySessions:
                 self._report_error(flow_key, session.failure_reason or "correlation_failed")
             raise
 
-    def close(self, flow_key: Hashable) -> bool:
+    def close_detailed(self, flow_key: Hashable) -> RelayFlowCloseResult:
         # Keep the manager lock until finalization completes so a reused tuple
         # cannot create a new session while the old session is still draining.
         with self._lock:
             session = self._sessions.get(flow_key)
             if session is None:
-                return True
-            result = session.close()
+                return RelayFlowCloseResult(finalized=True, failed=False, pending_tokens=())
+            result = session.close_detailed()
             self._sessions.pop(flow_key, None)
             return result
+
+    def close(self, flow_key: Hashable) -> bool:
+        result = self.close_detailed(flow_key)
+        return result.finalized and not result.pending_tokens
 
     def close_all(self) -> bool:
         with self._lock:
             sessions = tuple(self._sessions.values())
             result = True
             for session in sessions:
-                result = session.close() and result
+                closed = session.close_detailed()
+                result = closed.finalized and not closed.pending_tokens and result
             self._sessions.clear()
             return result
 
