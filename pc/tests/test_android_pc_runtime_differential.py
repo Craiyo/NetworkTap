@@ -13,6 +13,7 @@ from networktap_pc.core.photon import dh as pc_dh
 from networktap_pc.core.photon import encrypted as pc_encrypted
 from networktap_pc.core.photon.packet import PhotonParser as PcPhotonParser
 from networktap_pc.core.photon.split_dh import SplitDhSession as PcSplitDhSession
+from networktap_pc.core.relay.processor import RelayPhotonProcessor as PcRelayPhotonProcessor
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -184,3 +185,65 @@ def test_android_and_pc_split_dh_rewrite_match_deterministic_handshake() -> None
     assert android_result.event == pc_result.event
     assert android_session.client_side_aes_key == pc_session.client_side_aes_key
     assert android_session.finalize() == pc_session.finalize() is True
+
+
+
+def test_android_and_pc_split_dh_reject_malformed_fragment_identically() -> None:
+    android = _android_module("photon.split_dh")
+    fragment_payload = (
+        struct.pack(">I", 1)
+        + struct.pack(">I", 0)
+        + struct.pack(">I", 0)
+        + struct.pack(">I", 1)
+        + struct.pack(">I", 0)
+        + b"x"
+    )
+    command_length = 12 + len(fragment_payload)
+    command = (
+        bytes((8, 0, 0, 0))
+        + struct.pack(">I", command_length)
+        + struct.pack(">I", 1)
+        + fragment_payload
+    )
+    packet = b"\\x00\\x00\\x00\\x01" + b"\\x00" * 8 + command
+
+    android_session = android.SplitDhSession(
+        proxy_client_side_private=7,
+        proxy_server_side_private=11,
+    )
+    pc_session = PcSplitDhSession(
+        proxy_client_side_private=7,
+        proxy_server_side_private=11,
+    )
+    android_result = android_session.process_packet(
+        direction="client_to_upstream", payload=packet
+    )
+    pc_result = pc_session.process_packet(
+        direction="client_to_upstream", payload=packet
+    )
+
+    assert android_result == pc_result
+    assert android_session.finalize() == pc_session.finalize()
+
+
+def test_android_and_pc_relay_processor_match_unknown_payload_passthrough() -> None:
+    android = _android_module("relay.processor")
+    payload = b"synthetic-opaque-payload-not-photon"
+    android_events: list[Any] = []
+    pc_events: list[Any] = []
+    android_relay = android.RelayPhotonProcessor(on_event=android_events.append)
+    pc_relay = PcRelayPhotonProcessor(on_event=pc_events.append)
+
+    android_output = android_relay.process_packets(
+        direction="client_to_upstream", payload=payload
+    )
+    pc_output = pc_relay.process_packets(
+        direction="client_to_upstream", payload=payload
+    )
+    android_finalized = android_relay.finalize()
+    pc_finalized = pc_relay.finalize()
+
+    assert android_output == pc_output == [payload]
+    assert android_events == pc_events == []
+    assert android_finalized == pc_finalized is True
+    assert android_relay.transport_was_rewritten == pc_relay.transport_was_rewritten
