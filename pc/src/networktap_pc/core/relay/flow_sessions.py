@@ -25,6 +25,31 @@ class RelayFlowSnapshot:
     packets_processed: int
 
 
+
+class _StrictRelayProcessor:
+    """PC-only guard around the source-parity-preserved Photon processor."""
+
+    def __init__(self) -> None:
+        from networktap_pc.core.relay.processor import RelayPhotonProcessor
+
+        self._diagnostics: list[dict[str, Any]] = []
+        self._processor = RelayPhotonProcessor(
+            on_event=lambda _event: None,
+            on_diagnostic=self._diagnostics.append,
+            strict_transport=True,
+        )
+
+    def process_packets(self, *, direction: str, payload: bytes) -> list[bytes]:
+        self._diagnostics.clear()
+        outputs = self._processor.process_packets(direction=direction, payload=payload)
+        if any(item.get("status") == "fragment_rejected" for item in self._diagnostics):
+            raise RuntimeError("Photon fragment rejected; packet correlation is unsafe")
+        return outputs
+
+    def finalize(self) -> bool:
+        return bool(self._processor.finalize())
+
+
 class _FlowSession:
     def __init__(self, flow_key: Hashable, processor: Any) -> None:
         self.flow_key = flow_key
@@ -155,9 +180,7 @@ class PerFlowRelaySessions:
 
     @staticmethod
     def _default_factory(_flow_key: Hashable) -> RelayPhotonProcessor:
-        from networktap_pc.core.relay.processor import RelayPhotonProcessor
-
-        return RelayPhotonProcessor(on_event=lambda _event: None, strict_transport=True)
+        return _StrictRelayProcessor()
 
     def _get_or_create(self, flow_key: Hashable) -> _FlowSession:
         with self._lock:
