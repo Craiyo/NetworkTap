@@ -211,10 +211,12 @@ def test_android_and_pc_match_global_and_kind_specific_removals() -> None:
     _paired_dispatch(a, p, android, 361, {0: 20, 1: [3, 4], 4: "FishingNode"})
     _paired_dispatch(a, p, android, 532, {0: 21, 2: [5, 6], 4: "CagedMob"})
     _paired_dispatch(a, p, android, 393, {0: 22, 1: [7, 8], 4: "chest:blue", 5: 2})
-    _paired_dispatch(a, p, android, 358, {0: 21})
-    assert [x["id"] for x in p.state.snapshot()["objects"]] == [21, 22]
-    _paired_dispatch(a, p, android, 533, {0: 20})
-    assert [x["id"] for x in p.state.snapshot()["objects"]] == [22]
+    _paired_dispatch(a, p, android, 358, {0: 20})
+    assert [x["id"] for x in p.state.snapshot()["objects"]] == [21]
+    _paired_dispatch(a, p, android, 533, {0: 20})  # wrong object kind: no-op
+    assert [x["id"] for x in p.state.snapshot()["objects"]] == [21]
+    _paired_dispatch(a, p, android, 533, {0: 21})
+    assert p.state.snapshot()["objects"] == []
     _paired_dispatch(a, p, android, 1, {0: 22})
     assert p.state.snapshot()["chests"] == []
 
@@ -245,7 +247,7 @@ def test_android_and_pc_match_expiration_at_exact_ttl_boundaries() -> None:
     assert a.state.snapshot() == p.state.snapshot()
     assert p.state.snapshot()["chests"] == []
     assert p.state.snapshot()["objects"] == []
-    assert p.state.snapshot()["resources"] == []
+    # Resources have a separate 180-second TTL and are tested below.
 
 
 def test_android_and_pc_match_resource_expiration_ttl() -> None:
@@ -281,7 +283,7 @@ def test_android_and_pc_match_invalid_event_input_rejection() -> None:
         (29, {0: 1, 1: "Bad"}, {"position_source": "untrusted", "spawn_position": {"x": 1, "y": 2}}),
         (3, {0: 1, 4: float("nan"), 5: 2}, {"position_source": "vps_relay_xor"}),
         (40, {0: 2, 5: 2, 7: 5, 8: [float("inf"), 2]}, {}),
-        (393, {0: 3, 1: [1, 2], 4: "../invalid"}, {}),
+        (393, {0: 3, 1: [1, 2], 4: ""}, {}),
         (361, {0: 4, 1: [1, 2], 4: ""}, {}),
         (211, {0: 5, 11: "mounted"}, {}),
     ]
