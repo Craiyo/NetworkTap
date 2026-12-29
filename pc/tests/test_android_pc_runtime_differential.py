@@ -85,7 +85,7 @@ def test_android_and_pc_live_deserializers_match_synthetic_event_request_respons
 def test_android_and_pc_photon_parser_match_synthetic_reliable_event() -> None:
     android_packet = _android_module("photon.packet")
     event_payload = bytes((0x31, 1, 7, 34))
-    packet = _photon_packet(4, event_payload)
+    packet = _photon_packet(99, event_payload)
 
     def run_parser(parser_type: type) -> tuple[bool, list[Any], list[Any], list[Any]]:
         raw_messages: list[Any] = []
@@ -106,7 +106,7 @@ def test_android_and_pc_photon_parser_match_synthetic_reliable_event() -> None:
     pc_result = run_parser(PcPhotonParser)
     assert android_result == pc_result
     assert android_result[0] is True
-    assert android_result[1] == [(4, event_payload)]
+    assert android_result[1] == [(99, event_payload)]
     assert android_result[3] == []
 
 
