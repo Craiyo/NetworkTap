@@ -205,7 +205,7 @@ def test_android_and_pc_split_dh_reject_malformed_fragment_identically() -> None
         + struct.pack(">I", 1)
         + fragment_payload
     )
-    packet = b"\\x00\\x00\\x00\\x01" + b"\\x00" * 8 + command
+    packet = bytes((0, 0, 0, 1)) + bytes(8) + command
 
     android_session = android.SplitDhSession(
         proxy_client_side_private=7,
@@ -222,7 +222,24 @@ def test_android_and_pc_split_dh_reject_malformed_fragment_identically() -> None
         direction="client_to_upstream", payload=packet
     )
 
-    assert (\n        android_result.payload,\n        android_result.rewritten,\n        android_result.event,\n        android_result.delayed,\n        android_result.extra_payloads,\n        android_result.additional_events,\n        android_result.transport_stream_lost,\n    ) == (\n        pc_result.payload,\n        pc_result.rewritten,\n        pc_result.event,\n        pc_result.delayed,\n        pc_result.extra_payloads,\n        pc_result.additional_events,\n        pc_result.transport_stream_lost,\n    )\n    assert android_session.finalize() == pc_session.finalize()
+    assert (
+        android_result.payload,
+        android_result.rewritten,
+        android_result.event,
+        android_result.delayed,
+        android_result.extra_payloads,
+        android_result.additional_events,
+        android_result.transport_stream_lost,
+    ) == (
+        pc_result.payload,
+        pc_result.rewritten,
+        pc_result.event,
+        pc_result.delayed,
+        pc_result.extra_payloads,
+        pc_result.additional_events,
+        pc_result.transport_stream_lost,
+    )
+    assert android_session.finalize() == pc_session.finalize()
 
 
 def test_android_and_pc_relay_processor_match_unknown_payload_passthrough() -> None:
