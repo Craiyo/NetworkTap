@@ -69,7 +69,7 @@ Tests are configured in GitHub Actions for Python 3.11 and 3.12, plus a Windows-
 
 1. Narrow Windows NETWORK observation to FLOW-attributed 5-tuples so unrelated UDP is not unnecessarily observed.
 2. Add actual Albion executable identity and process-lifetime validation before accepting a selected PID.
-3. Build the WinDivert packet-to-output adapter: retain packets across delayed Photon fragments, preserve strict ordering, and implement safe bidirectional divert/reinject.
+3. Build the WinDivert packet-object adapter: preserve packet metadata/direction, reconstruct translated packets from correlated tokens, recalculate checksums, and implement safe bidirectional divert/reinject.
 4. Add Windows integration tests using a real Albion client, including unrelated-process connectivity checks.
 5. Complete the PySide6 controller/UI and Windows packaging.
 6. Complete M0 protocol-parity fixtures and replay tests.
