@@ -263,3 +263,27 @@ def test_correlated_processor_creation_failure_returns_packet_token_on_close() -
     result = sessions.close_detailed("flow")
     assert result.failed is True
     assert result.pending_tokens == ("unprocessed-packet",)
+
+
+def test_close_all_detailed_returns_pending_packet_tokens_per_flow() -> None:
+    class DelayedProcessor(FakeProcessor):
+        def process_packets(self, *, direction: str, payload: bytes) -> list[bytes]:
+            self.calls.append((direction, payload))
+            return []
+
+    sessions = PerFlowRelaySessions(
+        processor_factory=lambda key: DelayedProcessor(str(key))
+    )
+    first = _photon_fragment(101, 0, 0, b"ab")
+    second = _photon_fragment(202, 0, 0, b"cd")
+    sessions.process_correlated(
+        "flow-a", direction="client_to_upstream", payload=first, token="a-packet"
+    )
+    sessions.process_correlated(
+        "flow-b", direction="upstream_to_client", payload=second, token="b-packet"
+    )
+
+    results = sessions.close_all_detailed()
+    assert results["flow-a"].pending_tokens == ("a-packet",)
+    assert results["flow-b"].pending_tokens == ("b-packet",)
+    assert sessions.active_count == 0
