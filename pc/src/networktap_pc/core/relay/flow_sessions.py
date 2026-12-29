@@ -273,6 +273,8 @@ class PerFlowRelaySessions:
                 return RelayFlowCloseResult(finalized=True, failed=False, pending_tokens=())
             result = session.close_detailed()
             self._sessions.pop(flow_key, None)
+            if result.failed and session.mark_error_reported():
+                self._report_error(flow_key, session.failure_reason or "flow_close_failed")
             return result
 
     def close(self, flow_key: Hashable) -> bool:
