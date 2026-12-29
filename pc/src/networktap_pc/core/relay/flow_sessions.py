@@ -293,15 +293,18 @@ class PerFlowRelaySessions:
         result = self.close_detailed(flow_key)
         return result.finalized and not result.pending_tokens
 
-    def close_all(self) -> bool:
+    def close_all_detailed(self) -> dict[Hashable, RelayFlowCloseResult]:
         with self._lock:
-            sessions = tuple(self._sessions.values())
-            result = True
-            for session in sessions:
-                closed = session.close_detailed()
-                result = closed.finalized and not closed.pending_tokens and result
+            results = {
+                flow_key: session.close_detailed()
+                for flow_key, session in self._sessions.items()
+            }
             self._sessions.clear()
-            return result
+            return results
+
+    def close_all(self) -> bool:
+        results = self.close_all_detailed()
+        return all(item.finalized and not item.pending_tokens for item in results.values())
 
     def snapshot(self, flow_key: Hashable) -> RelayFlowSnapshot | None:
         with self._lock:
