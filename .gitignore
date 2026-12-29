@@ -33,3 +33,9 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# NetworkTap PC generated desktop asset staging and build output
+pc/src/networktap_pc/assets/phone_radar/
+pc/src/networktap_pc/assets/phone_radar.staging/
+pc/dist/
+pc/*.egg-info/

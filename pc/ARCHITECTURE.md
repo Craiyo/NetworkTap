@@ -89,7 +89,7 @@ A captured datagram should contain only normalized transport metadata and bytes:
 
 The adapter owns packet checksums, IP/UDP header changes, routing marks, and reinjection. The common relay must not handcraft platform-specific IP headers.
 
-Use a stable flow key based on protocol and the directional 5-tuple. Maintain a paired reverse-flow mapping. Each flow gets its own relay/Photon crypto state: never share DH session state between unrelated game connections.
+Use a stable normalized flow key based on protocol and the bidirectional 5-tuple. The common `PerFlowRelaySessions` manager now creates one strict `RelayPhotonProcessor` per flow, serializes calls within that flow, permits independent flows to proceed concurrently, enforces a capacity limit, finalizes on flow close, and permanently fails a flow after processing errors. Never share DH session state between unrelated game connections. The manager returns zero or more translated UDP payloads; it does not yet associate those outputs with original WinDivert packet handles.
 
 ## 5. Windows capture design
 
@@ -99,8 +99,10 @@ WinDivert provides user-mode packet capture, diversion, modification, dropping, 
 
 - NETWORK layer supplies packets and supports diversion/reinjection, but does not provide the owning process ID.
 - FLOW layer supplies process attribution and flow lifecycle events, including the process ID and network 5-tuple.
-- Correlate FLOW events with NETWORK packets using the 5-tuple and direction. Keep the correlation table bounded and expire stale entries.
-- Handle the race where a first packet arrives before its FLOW attribution event: use a small bounded pending queue or a conservative fallback; never assume an unclassified packet belongs to Albion.
+- Correlate PID-filtered FLOW events with NETWORK traffic using the normalized bidirectional UDP 5-tuple.
+- The current observation prototype opens one NETWORK SNIFF handle per selected-process flow. Each handle uses an exact bidirectional 5-tuple filter, so unrelated UDP does not enter the application receive loop.
+- Bound active per-flow handles and close them on FLOW deletion or monitor shutdown. Unknown flows never fall back to a broad UDP filter.
+- A first packet can pass before the FLOW event is consumed and its exact NETWORK handle is opened. This is acceptable only for the current SNIFF prototype; a future diverting relay must explicitly solve ordering and first-packet delivery before it can be used.
 
 The adapter should install the narrowest possible filter and only divert UDP flows attributed to the selected Albion executable. Preserve unrelated traffic. On stop/crash, close handles and ensure pending packets are either safely reinjected or the flow is aborted without corrupting unrelated networking.
 
@@ -129,7 +131,7 @@ The relay pipeline should be transport-agnostic above the capture adapter:
 2. Resolve/create a flow object and its upstream UDP socket.
 3. Preserve direction and packet ordering for that flow.
 4. Pass payload bytes into the existing `RelayPhotonProcessor` using the matching direction.
-5. Forward each returned payload in order. If the processor delays a fragmented packet, do not forward it early.
+5. The session manager's `process_correlated()` accepts an opaque token for each intercepted packet and returns `(token, translated_payload)` outputs. Its correlator keys pending fragments by direction, Photon command channel, and start sequence; it mirrors Split-DH's duplicate-packet retention rule and validates output counts before releasing any token. The future capture adapter must retain the packet objects represented by those tokens and reconstruct each packet with the translated UDP payload, updated IP/UDP lengths, and recalculated checksums. On flow deletion or relay failure, it must call `close_detailed()` for individual flow deletion or `close_all_detailed()` during shutdown, then explicitly resolve every returned pending token; a boolean close result alone is insufficient. Never forward a held original packet early or silently drop it.
 6. Publish normalized decrypted events through the existing event bridge/event bus.
 7. Convert accepted events into the existing bounded radar state and emit snapshots to the UI.
 8. On flow close, finalize processor state. If fragment/transport translation is incomplete or desynchronized, stop rewriting that flow and report a diagnostic; do not silently send an inconsistent stream.

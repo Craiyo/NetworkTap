@@ -19,9 +19,18 @@ dev = [
 ui = [
     "PySide6>=6.7,<7",
 ]
+windows = [
+    "pydivert>=3.1,<4",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+networktap_pc = [
+    "assets/phone_radar/*.json",
+    "assets/phone_radar/**/*.webp",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
