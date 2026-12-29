@@ -74,8 +74,11 @@ class LinuxCaptureTransaction:
             finally:
                 os.close(fd)
 
-    def _assert_process(self, manifest: OwnershipManifest) -> None:
-        if not self.verify_process(
+    def _assert_process(
+        self, manifest: OwnershipManifest,
+        verifier: Callable[[int, int, str, int], bool],
+    ) -> None:
+        if not verifier(
             manifest.pid, manifest.process_start_ticks,
             manifest.cgroup_path, manifest.owner_uid,
         ):
@@ -83,7 +86,9 @@ class LinuxCaptureTransaction:
 
     def setup(
         self, *, owner_uid: int, pid: int, process_start_ticks: int, cgroup_path: str,
+        verify_process: Callable[[int, int, str, int], bool] | None = None,
     ) -> OwnershipManifest:
+        verifier = verify_process or self.verify_process
         with self._lock():
             allocation = allocate_networktap_resources(self.inventory_provider())
             manifest = OwnershipManifest(
@@ -91,7 +96,7 @@ class LinuxCaptureTransaction:
                 process_start_ticks=process_start_ticks, cgroup_path=cgroup_path,
                 state="preparing", allocation=_allocation(allocation), completed_steps=(),
             )
-            self._assert_process(manifest)
+            self._assert_process(manifest, verifier)
             self.store.save(manifest)
             try:
                 for step in SETUP_STEPS:
