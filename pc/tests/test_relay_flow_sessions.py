@@ -187,9 +187,15 @@ def test_real_relay_processor_releases_fragment_tokens_in_arrival_order() -> Non
 
 
 def test_close_detailed_returns_held_fragment_packet_tokens() -> None:
-    processor = FakeProcessor("flow")
-    sessions = PerFlowRelaySessions(processor_factory=lambda _key: processor)
     fragment = _photon_fragment(80, 0, 0, b"ab")
+
+    class DelayedProcessor(FakeProcessor):
+        def process_packets(self, *, direction: str, payload: bytes) -> list[bytes]:
+            self.calls.append((direction, payload))
+            return [] if payload == fragment else [b"unexpected"]
+
+    processor = DelayedProcessor("flow")
+    sessions = PerFlowRelaySessions(processor_factory=lambda _key: processor)
     assert sessions.process_correlated(
         "flow", direction="client_to_upstream", payload=fragment, token="held-packet"
     ) == []
