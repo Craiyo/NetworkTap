@@ -100,7 +100,7 @@ class LinuxCaptureTransaction:
             self.store.save(manifest)
             try:
                 for step in SETUP_STEPS:
-                    self._assert_process(manifest)
+                    self._assert_process(manifest, verifier)
                     self.backend.apply_step(step, manifest)
                     manifest = replace(manifest, completed_steps=manifest.completed_steps + (step,))
                     self.store.save(manifest)
