@@ -179,6 +179,7 @@ class UnixHelperServer:
         while True:
             connection, _address = self._socket.accept()
             with connection:
+                connection.settimeout(5.0)
                 try:
                     _pid, peer_uid, _peer_gid = _peer_credentials(connection)
                     raw = _read_one_request(connection)
