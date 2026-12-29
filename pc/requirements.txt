@@ -1,0 +1,2 @@
+# Runtime dependencies for the extracted PC protocol core.
+pycryptodome>=3.20,<4
