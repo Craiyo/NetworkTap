@@ -67,6 +67,7 @@ def test_live_inventory_uses_only_read_only_commands():
 
     def fake_run(argv, **kwargs):
         calls.append(argv)
+        command = [argv[0].rsplit("/", 1)[-1], *argv[1:]]
         outputs = {
             "ip -j link show": '[{"ifname":"lo"}]',
             "nft -j list tables": '[]',
@@ -75,7 +76,7 @@ def test_live_inventory_uses_only_read_only_commands():
             "ip -j -4 route show table all": '[]',
             "ip -j -6 route show table all": '[]',
         }
-        return subprocess.CompletedProcess(argv, 0, outputs[" ".join(argv)], "")
+        return subprocess.CompletedProcess(argv, 0, outputs[" ".join(command)], "")
 
     inventory = read_resource_inventory(which=lambda name: f"/usr/sbin/{name}", runner=fake_run)
     assert inventory.interfaces == frozenset({"lo"})
