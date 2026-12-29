@@ -102,8 +102,7 @@ def _read_one_request(connection: socket.socket) -> bytes:
         block = connection.recv(min(1024, MAX_REQUEST_BYTES + 1 - len(chunks)))
         if not block:
             break
-        newline = block.find(b"
-")
+        newline = block.find(b"\n")
         if newline >= 0:
             chunks.extend(block[:newline])
             if block[newline + 1 :].strip():
