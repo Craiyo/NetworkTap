@@ -106,3 +106,41 @@ def parse_udp_datagram(packet: bytes) -> ParsedUdpDatagram | None:
         payload=bytes(packet[payload_start:payload_end]),
         ip_version=version,
     )
+
+
+def replace_udp_payload(packet: bytes, payload: bytes) -> bytes:
+    """Return an IP packet with only its UDP payload replaced.
+
+    IP/UDP lengths are updated and checksums are cleared for the WinDivert
+    sender to recalculate. Only complete, unfragmented IPv4/IPv6 UDP packets
+    without IPv6 extension headers are supported.
+    """
+    parsed = _parse_ip_header(packet)
+    if parsed is None:
+        raise ValueError("unsupported or malformed IP packet")
+    version, _source, _destination, protocol, transport_offset, total_length = parsed
+    if protocol != 17 or total_length != len(packet):
+        raise ValueError("packet must be a complete UDP datagram without trailing bytes")
+    if total_length < transport_offset + 8:
+        raise ValueError("truncated UDP header")
+    old_udp_length = struct.unpack_from("!H", packet, transport_offset + 4)[0]
+    if old_udp_length < 8 or transport_offset + old_udp_length != total_length:
+        raise ValueError("invalid original UDP length")
+    new_udp_length = 8 + len(payload)
+    new_total_length = transport_offset + new_udp_length
+    if new_udp_length > 65535:
+        raise ValueError("UDP payload exceeds maximum datagram length")
+    if version == 4 and new_total_length > 65535:
+        raise ValueError("IPv4 packet exceeds maximum total length")
+    if version == 6 and new_udp_length > 65535:
+        raise ValueError("IPv6 jumbograms are not supported")
+
+    output = bytearray(packet[:transport_offset + 8] + payload)
+    struct.pack_into("!H", output, transport_offset + 4, new_udp_length)
+    struct.pack_into("!H", output, transport_offset + 6, 0)
+    if version == 4:
+        struct.pack_into("!H", output, 2, new_total_length)
+        struct.pack_into("!H", output, 10, 0)
+    else:
+        struct.pack_into("!H", output, 4, new_total_length - 40)
+    return bytes(output)
