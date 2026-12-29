@@ -5,10 +5,11 @@ Cross-platform desktop implementation for Windows and Linux.
 ## Current status
 
 - **M0 — core extraction:** implemented. Protocol-parity validation is still outstanding; sanitized golden Photon packet fixtures and replay comparisons against Android are required before claiming parity.
-- **M1 — Linux capture:** foundational prototype implemented on this branch. It includes TUN device primitives, a systemd user-scope launcher, cgroup-v2 process inspection, PID membership revalidation, and a pure cgroup-scoped nftables/policy-routing plan generator.
+- **M1 — Linux capture:** foundational prototype remains on the separate `m1.3/debian-capability-preflight` branch. Linux development is paused; this Windows branch does not alter it.
+- **Windows M1 — observation prototype:** added a bounded FLOW-to-NETWORK UDP attribution table, conservative 5-tuple parser, and a PyDivert SNIFF-mode monitor. It is not yet a production capture or relay.
 - **Not ready for live capture:** no privileged setup helper, route installation, bidirectional UDP relay, packet reinjection pipeline, or end-to-end connectivity validation is included yet. Do not manually apply the generated routing plan.
 
-See [M1 Linux capture notes](capture/LINUX_M1.md) for implementation details, limitations, and the remaining safety work.
+See [Windows M1 notes](capture/WINDOWS_M1.md) for the current Windows scope and limitations. Linux work is documented in the separate Linux branch.
 
 The PC package contains an independent copy of the protocol/relay core under `src/networktap_pc/core/`. Internal imports use the PC package namespace. The Android implementation remains in `android/` and is kept separate.
 
@@ -36,7 +37,7 @@ python -m pip install -e ".[dev]"
 python -m pytest
 ```
 
-The runtime protocol dependency is PyCryptodome. PySide6 is an optional extra and is not installed until the desktop UI milestone.
+The runtime protocol dependency is PyCryptodome. PySide6 is an optional extra and is not installed until the desktop UI milestone. On Windows, install the optional WinDivert binding with `python -m pip install -e ".[windows]"`; opening WinDivert handles requires elevation.
 
 ## Test coverage and limitations
 
@@ -48,10 +49,11 @@ Tests are configured in GitHub Actions for Python 3.11 and 3.12. A passing run f
 
 ## Next milestones
 
-1. Complete the privileged Linux helper with resource collision checks, transactional setup, ownership tracking, and safe rollback.
-2. Verify the actual Albion game process (not just the launcher) remains in the selected scope before routing is enabled.
-3. Implement bidirectional UDP relay and TUN reinjection, with safe pass-through for unsupported and non-Photon traffic.
-4. Add connectivity, failure-recovery, and cleanup tests on the target Linux distribution.
-5. Complete M0 protocol-parity fixtures and replay tests.
+1. Narrow Windows NETWORK observation to FLOW-attributed 5-tuples so unrelated UDP is not unnecessarily observed.
+2. Add actual Albion executable identity and process-lifetime validation before accepting a selected PID.
+3. Connect attributed UDP packets to the existing Photon processing core and implement a safe bidirectional relay.
+4. Add Windows integration tests using a real Albion client, including unrelated-process connectivity checks.
+5. Complete the PySide6 controller/UI and Windows packaging.
+6. Complete M0 protocol-parity fixtures and replay tests.
 
 See [architecture](ARCHITECTURE.md) for the cross-platform capture and relay design.
