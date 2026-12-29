@@ -79,6 +79,7 @@ def test_helper_setup_binds_request_to_peer_uid_and_allowlisted_executable(tmp_p
         "pid": 4321,
         "process_start_ticks": 987,
         "cgroup_path": "/sys/fs/cgroup/user.slice/game.scope",
+        "verify_process": transaction.setup_args["verify_process"],
     }
     assert callable(transaction.setup_args["verify_process"])
 
