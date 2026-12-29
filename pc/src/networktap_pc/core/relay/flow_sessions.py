@@ -5,9 +5,10 @@ from __future__ import annotations
 from collections.abc import Callable, Hashable
 from dataclasses import dataclass
 import threading
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from networktap_pc.core.relay.processor import RelayPhotonProcessor
+if TYPE_CHECKING:
+    from networktap_pc.core.relay.processor import RelayPhotonProcessor
 
 
 class RelayFlowError(RuntimeError):
@@ -34,10 +35,10 @@ class _FlowSession:
 
     def process(self, *, direction: str, payload: bytes) -> list[bytes]:
         with self.lock:
-            if self.closed:
-                raise RelayFlowError("flow is closed")
             if self.failed:
                 raise RelayFlowError("flow has failed")
+            if self.closed:
+                raise RelayFlowError("flow is closed")
             try:
                 outputs = self.processor.process_packets(direction=direction, payload=bytes(payload))
                 if not isinstance(outputs, list) or any(not isinstance(item, bytes) for item in outputs):
@@ -103,6 +104,8 @@ class PerFlowRelaySessions:
 
     @staticmethod
     def _default_factory(_flow_key: Hashable) -> RelayPhotonProcessor:
+        from networktap_pc.core.relay.processor import RelayPhotonProcessor
+
         return RelayPhotonProcessor(on_event=lambda _event: None, strict_transport=True)
 
     def process(self, flow_key: Hashable, *, direction: str, payload: bytes) -> list[bytes]:
@@ -128,18 +131,24 @@ class PerFlowRelaySessions:
             raise
 
     def close(self, flow_key: Hashable) -> bool:
+        # Keep the manager lock until finalization completes so a reused tuple
+        # cannot create a new session while the old session is still draining.
         with self._lock:
-            session = self._sessions.pop(flow_key, None)
-        return True if session is None else session.close()
+            session = self._sessions.get(flow_key)
+            if session is None:
+                return True
+            result = session.close()
+            self._sessions.pop(flow_key, None)
+            return result
 
     def close_all(self) -> bool:
         with self._lock:
             sessions = tuple(self._sessions.values())
+            result = True
+            for session in sessions:
+                result = session.close() and result
             self._sessions.clear()
-        result = True
-        for session in sessions:
-            result = session.close() and result
-        return result
+            return result
 
     def snapshot(self, flow_key: Hashable) -> RelayFlowSnapshot | None:
         with self._lock:
