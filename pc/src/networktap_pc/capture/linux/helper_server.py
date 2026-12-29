@@ -44,13 +44,22 @@ class LinuxHelperService:
         allowed_executables: set[str] | frozenset[str],
         pidfd_factory: Callable[..., PidfdProcess] = PidfdProcess.open,
     ) -> None:
-        resolved = {str(Path(item).resolve(strict=True)) for item in allowed_executables}\n        if not resolved:\n            raise ValueError("at least one root-configured Albion executable path is required")\n        self.store = store\n        self.transaction = transaction\n        self.allowed_executables = frozenset(resolved)\n        self.pidfd_factory = pidfd_factory
+        resolved = {str(Path(item).resolve(strict=True)) for item in allowed_executables}
+        if not resolved:
+            raise ValueError("at least one root-configured Albion executable path is required")
+        self.store = store
+        self.transaction = transaction
+        self.allowed_executables = frozenset(resolved)
+        self.pidfd_factory = pidfd_factory
 
     def handle(self, raw: bytes, *, peer_uid: int) -> dict[str, object]:
         request = parse_helper_request(raw)
         if isinstance(request, SetupRequest):
             with self.pidfd_factory(request.pid, expected_uid=peer_uid) as process:
-                identity = process.identity\n                if identity.executable not in self.allowed_executables:\n                    raise PermissionError("target is not an approved Albion game executable")\n                manifest = self.transaction.setup(
+                identity = process.identity
+                if identity.executable not in self.allowed_executables:
+                    raise PermissionError("target is not an approved Albion game executable")
+                manifest = self.transaction.setup(
                     owner_uid=peer_uid,
                     pid=identity.pid,
                     process_start_ticks=identity.start_ticks,
@@ -92,7 +101,8 @@ def _read_one_request(connection: socket.socket) -> bytes:
         block = connection.recv(min(1024, MAX_REQUEST_BYTES + 1 - len(chunks)))
         if not block:
             break
-        newline = block.find(b"\n")
+        newline = block.find(b"
+")
         if newline >= 0:
             chunks.extend(block[:newline])
             if block[newline + 1 :].strip():
@@ -129,7 +139,8 @@ class UnixHelperServer:
 
     def _validate_parent(self) -> None:
         parent = self.socket_path.parent
-        info = parent.lstat()\n        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode) or info.st_uid != 0:
+        info = parent.lstat()
+        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode) or info.st_uid != 0:
             raise PermissionError("helper socket directory must be a root-owned directory")
         if stat.S_IMODE(info.st_mode) & 0o022:
             raise PermissionError("helper socket directory must not be group/world writable")
@@ -173,7 +184,8 @@ class UnixHelperServer:
                     response = self.service.handle(raw, peer_uid=peer_uid)
                 except Exception as exc:
                     response = {"ok": False, "error": type(exc).__name__, "message": str(exc)[:512]}
-                payload = json.dumps(response, separators=(",", ":")).encode("utf-8") + b"\n"
+                payload = json.dumps(response, separators=(",", ":")).encode("utf-8") + b"
+"
                 connection.sendall(payload)
 
     def close(self) -> None:
