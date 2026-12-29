@@ -51,6 +51,28 @@ The privilege check is explicit because the eventual helper will be a narrowly
 scoped privileged component. The desktop UI and packet processing remain
 unprivileged. No arbitrary shell command interface will be exposed to the UI.
 
+## Fixed helper request protocol
+
+The first privilege-boundary increment adds a version-1 JSON request parser.
+It accepts only three operations:
+
+- `setup` with a positive PID;
+- `status` with a canonical session UUID;
+- `cleanup` with a canonical session UUID.
+
+Requests are size-bounded, UTF-8 validated, reject duplicate JSON keys, and
+reject unknown fields. In particular, the client cannot send commands, argv,
+paths, cgroup names, nftables scripts, interface names, routes, or packet
+marks. The parser is validation-only and is not a helper or socket server.
+
+The eventual privileged service must additionally authenticate the Unix
+socket peer with peer credentials, bind setup to the caller's UID, open and
+revalidate the target process with a pidfd to mitigate PID reuse, derive the
+cgroup path from kernel process state, and recheck membership immediately
+before mutation. Session manifests must be root-owned and protected from
+untrusted modification. Cleanup must operate only on resources recorded as
+created by that session.
+
 ## Next increment
 
 Implement the privileged transaction engine with a lock, exact ownership
