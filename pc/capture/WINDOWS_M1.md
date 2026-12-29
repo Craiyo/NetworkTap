@@ -22,3 +22,29 @@ The FLOW-to-NETWORK association has a lifecycle race: a NETWORK packet may arriv
 - This is an observation prototype, not the Photon relay or production scanner.
 - Do not use this module to modify or block traffic.
 - The desktop controller/UI, game executable discovery, flow-filter narrowing, UDP relay, and end-to-end Albion testing remain future work.
+
+## Manual smoke test
+
+On the Windows test PC, open PowerShell as Administrator, install the package
+and optional WinDivert binding, then identify the PID and full executable path
+of the actual Albion game process (not the launcher):
+
+```powershell
+cd pc
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev,windows]"
+python -m networktap_pc.capture.windows.monitor_cli --pid <GAME_PID> --exe "C:\Path\To\Albion\Game.exe"
+```
+
+The CLI holds a process handle, checks the executable path exactly (case
+insensitive), and stops when that process exits. It reports packet/byte
+counters only; it does not print packet payloads. This is a diagnostic smoke
+test, not the finished Albion radar. Stop with Ctrl+C. If PowerShell blocks
+activation, use the venv interpreter directly:
+`\.venv\Scripts\python.exe -m pip install -e ".[dev,windows]"`.
+
+The current monitor still has a known broad-observation limitation described
+above: unrelated UDP packets are sniffed by the NETWORK handle and discarded
+after tuple attribution. Do not interpret this prototype as strict
+kernel-level process-only capture.
