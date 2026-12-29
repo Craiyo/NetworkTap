@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import shutil
 import stat
 import subprocess
@@ -47,10 +47,13 @@ def _cgroup2_mount(mountinfo: str) -> Path | None:
 
 
 def _scope_relative(value: str, root: Path) -> tuple[str, int]:
-    path, base = PurePosixPath(value), PurePosixPath(str(root))
-    if not path.is_absolute() or ".." in path.parts or base not in path.parents:
+    if not value.startswith("/") or ".." in Path(value).parts:
+        raise ValueError("selected scope must be an absolute descendant path without traversal")
+    base = root.resolve(strict=True)
+    candidate = Path(value).resolve(strict=True)
+    if candidate == base or base not in candidate.parents:
         raise ValueError("selected scope must be beneath the active cgroup v2 mount")
-    relative = str(path.relative_to(base))
+    relative = candidate.relative_to(base).as_posix()
     if not relative or any(part in ("", ".", "..") for part in relative.split("/")):
         raise ValueError("selected scope must not be the cgroup root")
     return relative, len(relative.split("/"))
@@ -88,9 +91,8 @@ def run_linux_preflight(
             raise ValueError(f"cgroup2 mount is {mount}, expected {root}")
         if not (mount / "cgroup.controllers").is_file():
             raise ValueError("cgroup.controllers is missing")
-        scope = Path(cgroup_path)
         relative, level = _scope_relative(cgroup_path, mount)
-        if not (scope / "cgroup.procs").is_file():
+        if not (Path(cgroup_path) / "cgroup.procs").is_file():
             raise ValueError("selected scope has no cgroup.procs")
         add("cgroup_v2", True, f"unified hierarchy; scope depth {level}")
     except (OSError, ValueError) as exc:
@@ -130,10 +132,11 @@ def run_linux_preflight(
         add("iproute2", False, "iproute2 is required")
 
     if commands["nft"] and mount is not None and relative:
+        probe_table = f"ntap_preflight_{uid}_{os.getpid()}"
         script = (
-            "add table inet ntap_preflight_probe\n"
-            "add chain inet ntap_preflight_probe output { type route hook output priority mangle; policy accept; }\n"
-            f'add rule inet ntap_preflight_probe output socket cgroupv2 level {level} "{relative}" meta l4proto udp counter\n'
+            f"add table inet {probe_table}\n"
+            f"add chain inet {probe_table} output {{ type route hook output priority mangle; policy accept; }}\n"
+            f'add rule inet {probe_table} output socket cgroupv2 level {level} "{relative}" meta l4proto udp counter\n'
         )
         try:
             version = query([commands["nft"], "--version"])
