@@ -35,7 +35,8 @@ def test_preflight_reports_missing_tun_and_non_root_without_mutation(tmp_path):
         "command_ip", "iproute2", "nftables_cgroupv2",
     }
     assert all(call[0][0] in ("/usr/bin/ip", "/usr/bin/nft") for call in calls)
-    assert any(call[1].get("input") for call in calls)
+    nft_script = next(call[1]["input"] for call in calls if call[0][0] == "/usr/bin/nft" and call[1].get("input"))
+    assert "ntap_preflight_1000_" in nft_script
     assert report.as_dict()["ready"] is False
 
 
@@ -46,6 +47,25 @@ def test_preflight_rejects_scope_path_escape(tmp_path):
     mountinfo.write_text(f"29 23 0:26 / {root} rw - cgroup2 cgroup rw")
     report = run_linux_preflight(
         cgroup_path=str(root / ".." / "outside"), cgroup_root=root,
+        mountinfo_path=mountinfo, tun_path=tmp_path / "missing",
+        euid=0, which=lambda _name: None,
+    )
+    check = next(item for item in report.checks if item.name == "cgroup_v2")
+    assert not check.passed
+
+
+def test_preflight_rejects_scope_symlink_escape(tmp_path):
+    root = tmp_path / "cg"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "cgroup.procs").write_text("123")
+    (root / "escape").symlink_to(outside, target_is_directory=True)
+    (root / "cgroup.controllers").write_text("cpu")
+    mountinfo = tmp_path / "mountinfo"
+    mountinfo.write_text(f"29 23 0:26 / {root} rw - cgroup2 cgroup rw")
+    report = run_linux_preflight(
+        cgroup_path=str(root / "escape"), cgroup_root=root,
         mountinfo_path=mountinfo, tun_path=tmp_path / "missing",
         euid=0, which=lambda _name: None,
     )
