@@ -7,6 +7,9 @@ The deterministic core suite currently covers:
 - AST-level parity for the 13 extracted Android Photon/relay modules, after normalizing the Android and desktop package roots.
 - Runtime differential checks that load the Android reference modules and desktop modules side by side, then compare synthetic event/request/response deserialization, reliable-event parsing, deterministic Diffie–Hellman operations, AES-CBC encrypted-message translation, and deterministic split-DH handshake rewriting.
 - Radar-domain differential checks for player/resource/mob/chest/object lifecycle, resource batches and depletion, health/equipment/mount/item-power updates, equipment-response rejection and timeout, entity removals and reference cleanup, exact TTL boundaries, capacity eviction, malformed input, marker snapshots, zone transitions, and catalog validation.
+- Radar asset checks for manifest schema/path safety, missing and tampered files, SHA-256 verification, catalog loading, and representative map/icon/mob asset resolution.
+
+The asset loader validates the manifest before exposing files. Full `verify_all()` scans all manifest-listed files and is deliberately separate from normal startup to avoid hashing the complete image collection on every launch.
 
 The AST parity test is a **source-drift guard**, not proof of runtime protocol parity. The runtime differential tests compare both implementations against the same deterministic synthetic inputs; they are not real Albion packet fixtures and do not establish compatibility with live game traffic.
 
