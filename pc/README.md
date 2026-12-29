@@ -4,9 +4,13 @@ Cross-platform desktop implementation for Windows and Linux.
 
 ## Current status
 
-**M0 — core extraction and baseline tests: implemented, awaiting CI execution.**
+- **M0 — core extraction:** implemented. Protocol-parity validation is still outstanding; sanitized golden Photon packet fixtures and replay comparisons against Android are required before claiming parity.
+- **M1 — Linux capture:** foundational prototype implemented on this branch. It includes TUN device primitives, a systemd user-scope launcher, cgroup-v2 process inspection, PID membership revalidation, and a pure cgroup-scoped nftables/policy-routing plan generator.
+- **Not ready for live capture:** no privileged setup helper, route installation, bidirectional UDP relay, packet reinjection pipeline, or end-to-end connectivity validation is included yet. Do not manually apply the generated routing plan.
 
-The PC package now contains an independent copy of the protocol/relay core under `src/networktap_pc/core/`. Internal imports use the PC package namespace. The Android implementation remains in `android/` and was not modified.
+See [M1 Linux capture notes](capture/LINUX_M1.md) for implementation details, limitations, and the remaining safety work.
+
+The PC package contains an independent copy of the protocol/relay core under `src/networktap_pc/core/`. Internal imports use the PC package namespace. The Android implementation remains in `android/` and is kept separate.
 
 ## Extracted components
 
@@ -34,14 +38,20 @@ python -m pytest
 
 The runtime protocol dependency is PyCryptodome. PySide6 is an optional extra and is not installed until the desktop UI milestone.
 
-## Baseline test scope
+## Test coverage and limitations
 
-The current smoke/regression suite checks package imports, runtime-source normalization, position validation, malformed packet rejection, and safe pass-through behavior for unrecognized payloads.
+The current test suite includes baseline core smoke/regression tests and unit tests for Linux UDP packet decoding, malformed/truncated packet rejection, IPv4 fragment rejection, systemd-scope input and cgroup membership handling, process inspection, PID revalidation, and routing-plan generation.
 
-**Important:** this is not yet a protocol-parity claim. We still need sanitized golden packet fixtures and replay comparisons against the Android implementation before M0 can be considered fully validated.
+Tests are configured in GitHub Actions for Python 3.11 and 3.12. A passing run for the latest M1 branch head has not yet been verified; run the workflow or `python -m pytest` locally before treating the branch as validated.
 
-## Next milestone
+**Important:** this is not yet a protocol-parity or end-to-end capture claim. Golden Photon fixtures, Android-vs-PC event replay comparisons, privileged-helper tests, relay tests, unrelated-process connectivity tests, and crash-recovery tests remain outstanding.
 
-M0 follow-up: add sanitized Photon fixtures and event-output parity tests. Then proceed to M1 Linux capture only after the protocol core is passing those tests.
+## Next milestones
 
-See [architecture](ARCHITECTURE.md) for the capture and relay design.
+1. Complete the privileged Linux helper with resource collision checks, transactional setup, ownership tracking, and safe rollback.
+2. Verify the actual Albion game process (not just the launcher) remains in the selected scope before routing is enabled.
+3. Implement bidirectional UDP relay and TUN reinjection, with safe pass-through for unsupported and non-Photon traffic.
+4. Add connectivity, failure-recovery, and cleanup tests on the target Linux distribution.
+5. Complete M0 protocol-parity fixtures and replay tests.
+
+See [architecture](ARCHITECTURE.md) for the cross-platform capture and relay design.
