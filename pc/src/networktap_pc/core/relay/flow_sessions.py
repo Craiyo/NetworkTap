@@ -127,8 +127,14 @@ class PerFlowRelaySessions:
                 try:
                     processor = self._factory(flow_key)
                 except Exception as exc:
-                    self._report_error(flow_key, type(exc).__name__)
-                    raise RelayFlowError("could not create flow processor") from exc
+                    session = _FlowSession(flow_key, None)
+                    session.failed = True
+                    session.closed = True
+                    session.failure_reason = type(exc).__name__
+                    self._sessions[flow_key] = session
+                    session.mark_error_reported()
+                    self._report_error(flow_key, session.failure_reason)
+                    raise RelayFlowError("could not create flow processor; raw forwarding is prohibited") from exc
                 session = _FlowSession(flow_key, processor)
                 self._sessions[flow_key] = session
         try:
