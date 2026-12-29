@@ -142,13 +142,21 @@ class RadarAssetStore:
         if record is None:
             raise FileNotFoundError(f"asset is not listed in the radar manifest: {relative}")
         path = self.asset_path(relative)
-        digest = hashlib.sha256()
-        size = 0
-        with path.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                size += len(chunk)
-                digest.update(chunk)
-        if size != record.size or digest.hexdigest() != record.sha256:
+        if relative.endswith(".json"):
+            # Git for Windows may materialize text files with CRLF even though
+            # the manifest hashes the canonical LF bytes stored in Git.
+            payload = path.read_bytes().replace(b"\\r\\n", b"\\n")
+            size = len(payload)
+            digest_value = hashlib.sha256(payload).hexdigest()
+        else:
+            digest = hashlib.sha256()
+            size = 0
+            with path.open("rb") as stream:
+                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                    size += len(chunk)
+                    digest.update(chunk)
+            digest_value = digest.hexdigest()
+        if size != record.size or digest_value != record.sha256:
             raise ValueError(f"radar asset integrity check failed: {relative}")
         return True
 
@@ -161,7 +169,7 @@ class RadarAssetStore:
     def load_catalog(self) -> RadarCatalog:
         catalog_path = self.asset_path("catalog.json")
         self.verify_asset("catalog.json")
-        raw = catalog_path.read_bytes()
+        raw = catalog_path.read_bytes().replace(b"\\r\\n", b"\\n")
         expected_size = self._records["catalog.json"].size
         if len(raw) != expected_size:
             raise ValueError("radar catalog size does not match its asset manifest")
