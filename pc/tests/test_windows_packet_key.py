@@ -117,3 +117,24 @@ def test_parse_udp_datagram_rejects_fragments_and_bad_udp_lengths():
     too_long = bytearray(ipv4_udp_payload(b"bad"))
     struct.pack_into("!H", too_long, 24, 200)
     assert parse_udp_datagram(bytes(too_long)) is None
+
+
+def test_replace_udp_payload_updates_ipv4_and_udp_lengths() -> None:
+    from networktap_pc.capture.windows.packet_key import parse_udp_datagram, replace_udp_payload
+
+    packet = _udp_packet("192.0.2.1", 5000, "198.51.100.2", 6000, b"old")
+    replaced = replace_udp_payload(packet, b"translated-payload")
+    parsed = parse_udp_datagram(replaced)
+    assert parsed is not None
+    assert parsed.payload == b"translated-payload"
+    assert len(replaced) == len(packet) - 3 + len(b"translated-payload")
+    assert int.from_bytes(replaced[2:4], "big") == len(replaced)
+    assert int.from_bytes(replaced[24:26], "big") == len(replaced) - 20
+    assert replaced[26:28] == b"\\x00\\x00"
+
+
+def test_replace_udp_payload_rejects_non_udp_and_invalid_packet() -> None:
+    from networktap_pc.capture.windows.packet_key import replace_udp_payload
+
+    with pytest.raises(ValueError):
+        replace_udp_payload(b"not-an-ip-packet", b"x")
