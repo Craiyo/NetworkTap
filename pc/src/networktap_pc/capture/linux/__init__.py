@@ -1,5 +1,11 @@
 """Linux TUN, process-scope, preflight, inventory, and routing-plan primitives."""
 
+from networktap_pc.capture.linux.helper_protocol import (
+    CleanupRequest,
+    SetupRequest,
+    StatusRequest,
+    parse_helper_request,
+)
 from networktap_pc.capture.linux.preflight import (
     LinuxPreflightReport,
     PreflightCheck,
@@ -23,11 +29,11 @@ from networktap_pc.capture.linux.systemd_scope import ScopeIdentity, SystemdScop
 from networktap_pc.capture.linux.tun import CapturedDatagram, FlowKey, LinuxTunDevice, parse_udp_packet
 
 __all__ = [
-    "CapturedDatagram", "FlowKey", "LinuxPreflightReport", "LinuxTunDevice",
+    "CapturedDatagram", "CleanupRequest", "FlowKey", "LinuxPreflightReport", "LinuxTunDevice",
     "PreflightCheck", "ProcessRoutingPlan", "ResourceAllocation", "ResourceInventory",
-    "ScopeIdentity", "ScopedProcess", "SystemdScopeError", "SystemdUserScope",
+    "ScopeIdentity", "ScopedProcess", "SetupRequest", "StatusRequest", "SystemdScopeError", "SystemdUserScope",
     "allocate_networktap_resources", "build_process_routing_plan",
     "inspect_scope_processes", "is_pid_in_scope", "parse_resource_inventory",
-    "parse_udp_packet", "read_resource_inventory", "read_scope_pids",
+    "parse_helper_request", "parse_udp_packet", "read_resource_inventory", "read_scope_pids",
     "run_linux_preflight",
 ]
