@@ -109,6 +109,18 @@ def test_rejects_duplicate_keys_or_unknown_fields(raw):
         parse_ownership_manifest(raw)
 
 
+@pytest.mark.parametrize("override", [
+    {"version": 1.0},
+    {"state": []},
+    {"owner_uid": True},
+    {"pid": True},
+    {"process_start_ticks": 0},
+])
+def test_rejects_wrong_scalar_types(override):
+    with pytest.raises(ValueError):
+        parse_ownership_manifest(manifest(**override))
+
+
 def test_rejects_oversized_and_non_utf8_manifest():
     with pytest.raises(ValueError, match="maximum size"):
         parse_ownership_manifest(b" " * 8193)
