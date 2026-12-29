@@ -2,32 +2,35 @@
 
 ## Implemented in this branch
 
-- LinuxTunDevice opens /dev/net/tun with IFF_TUN | IFF_NO_PI, owns the file descriptor, reads packets, and injects complete inbound IP packets.
-- parse_udp_packet conservatively decodes IPv4 and IPv6 UDP packets with bounds checks. It rejects malformed packets, non-UDP traffic, IPv4 fragments, and IPv6 extension-header packets rather than guessing.
-- Normalized FlowKey and CapturedDatagram types define the platform-neutral relay boundary.
-- Unit tests cover IPv4 UDP decoding and malformed/unsupported input.
+- `LinuxTunDevice` opens `/dev/net/tun` with `IFF_TUN | IFF_NO_PI`, owns the file descriptor, reads raw IP packets, and injects complete inbound IP packets.
+- `parse_udp_packet` conservatively decodes IPv4 and IPv6 UDP packets with bounds checks. It rejects malformed packets, non-UDP traffic, IPv4 fragments, and IPv6 extension-header packets rather than guessing.
+- Normalized `FlowKey` and `CapturedDatagram` types define the platform-neutral relay boundary.
+- `SystemdUserScope` launches the official launcher command in a dedicated systemd user scope and verifies that the scope has a populated cgroup v2 membership file. Launcher descendants inherit the scope unless they deliberately escape it.
+- `build_process_routing_plan` generates an auditable nftables output-route chain matching the exact cgroup v2 path, marking UDP only, excluding loopback/private/link-local/multicast destinations, and generating dedicated IPv4/IPv6 policy-routing commands.
+- Unit tests cover UDP decoding, malformed packet rejection, cgroup membership parsing, scope input validation, and routing-plan generation.
+
+## Official Albion launcher integration
+
+The desktop controller should launch the configured official launcher executable using `SystemdUserScope([launcher_path, ...args])`. It must retain the scope object for the entire capture session and display the cgroup membership for diagnostics.
+
+Do not assume that the launcher process itself is the game process. Before enabling routing, the controller must verify that the actual game process is a member of this scope. Do not infer the game executable name; discover it from the user's installation and confirm it in the UI.
+
+## Routing design
+
+The generated nftables route chain uses the socket's cgroup v2 membership to identify the selected process. The cgroup path is relative to `/sys/fs/cgroup`; the level is calculated from its path depth. A packet mark then selects a dedicated routing table whose default route points to the TUN interface. Only UDP sockets in the selected scope are marked. Loopback and local/private destinations are excluded to preserve launcher IPC and local-network connectivity.
+
+The routing plan is currently a pure generator. It does not execute commands, create nftables tables, or alter routing. A privileged helper must still validate that table IDs, priorities, marks, and nftables names are unused; install resources transactionally; persist exact ownership metadata; and roll back only resources it created.
 
 ## Deliberately not enabled yet
 
-This prototype does not create routes, change the default route, install nftables rules, move processes into cgroups, or start a transparent relay. Creating a TUN device alone does not scope traffic to Albion and could blackhole traffic if routes are changed carelessly.
+No live capture is enabled. The following must be completed before the generated plan is applied:
 
-The next required component is a small privileged helper with a transactional lifecycle:
+1. A privileged helper with strict input validation and transactional rollback.
+2. A verified process-membership check for the actual Albion game process, not just the launcher.
+3. TUN address/MTU setup and a packet relay that preserves original destination and source semantics.
+4. Bidirectional UDP forwarding and reinjection, including DNS and non-Photon UDP pass-through.
+5. Explicit handling for local, loopback, IPv4/IPv6, fragmentation, and unsupported protocols.
+6. Regression tests proving unrelated processes retain normal connectivity.
+7. Stop/crash cleanup and stale-state recovery tests on the target distribution.
 
-1. Verify cgroup v2 and required kernel/nftables capabilities.
-2. Place only the explicitly selected Albion process (and any required child processes) into a dedicated cgroup, or launch it in that cgroup.
-3. Install narrowly scoped nftables/cgroup policy and a dedicated policy-routing table for the selected process only.
-4. Configure the TUN address/MTU and routes without replacing the host default route.
-5. Record exactly which rules and routes it created; remove only those on stop, failure, or recovery.
-6. Refuse startup if process identity, cgroup scope, route table, or cleanup ownership cannot be verified.
-
-## M1 validation gates
-
-- [x] TUN fd lifecycle and packet parsing primitives implemented.
-- [ ] Privileged process-scoped routing helper.
-- [ ] Verify only selected Albion UDP flows enter TUN.
-- [ ] Bidirectional UDP relay and reinjection.
-- [ ] Unrelated process connectivity regression test.
-- [ ] Stop/crash cleanup and stale-state recovery test.
-- [ ] Validate on target Linux distribution(s).
-
-No live capture is enabled by this milestone branch yet. Do not run route or firewall commands manually based on this prototype.
+Never run generated route/firewall commands manually. A TUN default route without a functioning relay can interrupt the selected application's network access.
