@@ -4,6 +4,7 @@ from networktap_pc.core.relay.flow_sessions import (
     PerFlowRelaySessions,
     RelayFlowError,
     RelayFlowSnapshot,
+    RelayFlowCloseResult,
 )
 from networktap_pc.core.relay.packet_correlation import (
     CorrelatedRelayOutput,
@@ -15,6 +16,7 @@ __all__ = [
     "PerFlowRelaySessions",
     "RelayFlowError",
     "RelayFlowSnapshot",
+    "RelayFlowCloseResult",
     "CorrelatedRelayOutput",
     "RelayPacketCorrelationError",
     "RelayPacketCorrelator",
