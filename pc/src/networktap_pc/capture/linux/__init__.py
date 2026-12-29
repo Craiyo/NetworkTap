@@ -1,4 +1,4 @@
-"""Linux TUN, process-scope, preflight, and routing-plan primitives."""
+"""Linux TUN, process-scope, preflight, inventory, and routing-plan primitives."""
 
 from networktap_pc.capture.linux.preflight import (
     LinuxPreflightReport,
@@ -11,14 +11,23 @@ from networktap_pc.capture.linux.process_inspection import (
     is_pid_in_scope,
     read_scope_pids,
 )
+from networktap_pc.capture.linux.resource_inventory import (
+    ResourceAllocation,
+    ResourceInventory,
+    allocate_networktap_resources,
+    parse_resource_inventory,
+    read_resource_inventory,
+)
 from networktap_pc.capture.linux.routing_plan import ProcessRoutingPlan, build_process_routing_plan
 from networktap_pc.capture.linux.systemd_scope import ScopeIdentity, SystemdScopeError, SystemdUserScope
 from networktap_pc.capture.linux.tun import CapturedDatagram, FlowKey, LinuxTunDevice, parse_udp_packet
 
 __all__ = [
     "CapturedDatagram", "FlowKey", "LinuxPreflightReport", "LinuxTunDevice",
-    "PreflightCheck", "ProcessRoutingPlan", "ScopeIdentity", "ScopedProcess",
-    "SystemdScopeError", "SystemdUserScope", "build_process_routing_plan",
-    "inspect_scope_processes", "is_pid_in_scope", "parse_udp_packet",
-    "read_scope_pids", "run_linux_preflight",
+    "PreflightCheck", "ProcessRoutingPlan", "ResourceAllocation", "ResourceInventory",
+    "ScopeIdentity", "ScopedProcess", "SystemdScopeError", "SystemdUserScope",
+    "allocate_networktap_resources", "build_process_routing_plan",
+    "inspect_scope_processes", "is_pid_in_scope", "parse_resource_inventory",
+    "parse_udp_packet", "read_resource_inventory", "read_scope_pids",
+    "run_linux_preflight",
 ]
