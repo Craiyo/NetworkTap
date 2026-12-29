@@ -295,10 +295,12 @@ class PerFlowRelaySessions:
 
     def close_all_detailed(self) -> dict[Hashable, RelayFlowCloseResult]:
         with self._lock:
-            results = {
-                flow_key: session.close_detailed()
-                for flow_key, session in self._sessions.items()
-            }
+            results: dict[Hashable, RelayFlowCloseResult] = {}
+            for flow_key, session in self._sessions.items():
+                result = session.close_detailed()
+                results[flow_key] = result
+                if result.failed and session.mark_error_reported():
+                    self._report_error(flow_key, session.failure_reason or "flow_close_failed")
             self._sessions.clear()
             return results
 
