@@ -1,8 +1,11 @@
+import subprocess
+
 import pytest
 
 from networktap_pc.capture.linux.resource_inventory import (
     allocate_networktap_resources,
     parse_resource_inventory,
+    read_resource_inventory,
 )
 
 
@@ -56,7 +59,25 @@ def test_overlapping_fwmark_mask_exhaustion_fails_closed():
         rules6_json="[]",
     )
     with pytest.raises(RuntimeError):
-        allocate_networktap_resources(
-            inventory,
-            mark_candidates=range(0x4E540001, 0x4E540003),
-        )
+        allocate_networktap_resources(inventory, mark_candidates=range(0x4E540001, 0x4E540003))
+
+
+def test_live_inventory_uses_only_read_only_commands():
+    calls = []
+
+    def fake_run(argv, **kwargs):
+        calls.append(argv)
+        outputs = {
+            "ip -j link show": '[{"ifname":"lo"}]',
+            "nft -j list tables": '[]',
+            "ip -j -4 rule show": '[]',
+            "ip -j -6 rule show": '[]',
+            "ip -j -4 route show table all": '[]',
+            "ip -j -6 route show table all": '[]',
+        }
+        return subprocess.CompletedProcess(argv, 0, outputs[" ".join(argv)], "")
+
+    inventory = read_resource_inventory(which=lambda name: f"/usr/sbin/{name}", runner=fake_run)
+    assert inventory.interfaces == frozenset({"lo"})
+    assert len(calls) == 6
+    assert all("add" not in call and "del" not in call for call in calls)
