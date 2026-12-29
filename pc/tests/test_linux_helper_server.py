@@ -23,6 +23,14 @@ class FakeProcess:
     def __exit__(self, *args):
         return None
 
+    def verify(self, pid, start_ticks, cgroup_path, owner_uid):
+        return (
+            pid == self.identity.pid
+            and start_ticks == self.identity.start_ticks
+            and cgroup_path == self.identity.cgroup_path
+            and owner_uid == self.identity.owner_uid
+        )
+
 
 class FakeStore:
     def __init__(self, manifest):
