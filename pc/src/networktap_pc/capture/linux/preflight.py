@@ -9,6 +9,9 @@ import shutil
 import stat
 import subprocess
 from typing import Callable, Sequence
+from uuid import uuid4
+
+TRUSTED_EXECUTABLE_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,33 +33,47 @@ class LinuxPreflightReport:
         return {"ready": self.ready, "checks": [asdict(item) for item in self.checks]}
 
 
-def _cgroup2_mount(mountinfo: str) -> Path | None:
+def _unescape_mount_field(value: str) -> str:
+    for escaped, char in (("\\040", " "), ("\\011", "\t"), ("\\012", "\n"), ("\\134", "\\")):
+        value = value.replace(escaped, char)
+    return value
+
+
+def _cgroup2_mount(mountinfo: str, expected_root: str | Path | None = None) -> Path | None:
+    expected = Path(expected_root).resolve() if expected_root is not None else None
+    first: Path | None = None
     for line in mountinfo.splitlines():
         try:
             left, right = line.split(" - ", 1)
             fields, fs = left.split(), right.split()
             if len(fields) < 5 or not fs or fs[0] != "cgroup2":
                 continue
-            mount = fields[4]
-            for escaped, char in (("\\040", " "), ("\\011", "\t"), ("\\012", "\n"), ("\\134", "\\")):
-                mount = mount.replace(escaped, char)
-            return Path(mount)
-        except ValueError:
+            mount = Path(_unescape_mount_field(fields[4]))
+            first = first or mount
+            if expected is None or mount.resolve() == expected:
+                return mount
+        except (OSError, ValueError):
             continue
-    return None
+    return first if expected is None else None
 
 
 def _scope_relative(value: str, root: Path) -> tuple[str, int]:
-    if not value.startswith("/") or ".." in Path(value).parts:
+    raw = Path(value)
+    if not raw.is_absolute() or ".." in raw.parts:
         raise ValueError("selected scope must be an absolute descendant path without traversal")
     base = root.resolve(strict=True)
-    candidate = Path(value).resolve(strict=True)
+    candidate = raw.resolve(strict=True)
     if candidate == base or base not in candidate.parents:
         raise ValueError("selected scope must be beneath the active cgroup v2 mount")
     relative = candidate.relative_to(base).as_posix()
-    if not relative or any(part in ("", ".", "..") for part in relative.split("/")):
+    parts = relative.split("/")
+    if not relative or any(part in ("", ".", "..") for part in parts):
         raise ValueError("selected scope must not be the cgroup root")
-    return relative, len(relative.split("/"))
+    return relative, len(parts)
+
+
+def _nft_string(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + '"'
 
 
 def run_linux_preflight(
@@ -66,10 +83,14 @@ def run_linux_preflight(
     mountinfo_path: str | Path = "/proc/self/mountinfo",
     tun_path: str | Path = "/dev/net/tun",
     euid: int | None = None,
-    which: Callable[[str], str | None] = shutil.which,
+    which: Callable[[str], str | None] | None = None,
     runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
 ) -> LinuxPreflightReport:
-    """Inspect prerequisites using read-only commands and nft check-only mode."""
+    """Inspect prerequisites with trusted binaries and nft check-only mode.
+
+    which and runner are injectable test seams. Production binary resolution
+    ignores the inherited PATH and uses trusted system executable directories.
+    """
     checks: list[PreflightCheck] = []
 
     def add(name: str, passed: bool, detail: str) -> None:
@@ -83,16 +104,15 @@ def run_linux_preflight(
     level = 0
     try:
         mountinfo = Path(mountinfo_path).read_text(encoding="utf-8")
-        mount = _cgroup2_mount(mountinfo)
         root = Path(cgroup_root)
+        mount = _cgroup2_mount(mountinfo, root)
         if mount is None:
-            raise ValueError("no cgroup2 mount found")
-        if mount.resolve() != root.resolve():
-            raise ValueError(f"cgroup2 mount is {mount}, expected {root}")
+            raise ValueError(f"no cgroup2 mount matches {root}")
         if not (mount / "cgroup.controllers").is_file():
             raise ValueError("cgroup.controllers is missing")
         relative, level = _scope_relative(cgroup_path, mount)
-        if not (Path(cgroup_path) / "cgroup.procs").is_file():
+        resolved_scope = Path(cgroup_path).resolve(strict=True)
+        if not (resolved_scope / "cgroup.procs").is_file():
             raise ValueError("selected scope has no cgroup.procs")
         add("cgroup_v2", True, f"unified hierarchy; scope depth {level}")
     except (OSError, ValueError) as exc:
@@ -102,17 +122,26 @@ def run_linux_preflight(
     try:
         info = Path(tun_path).stat()
         valid = stat.S_ISCHR(info.st_mode) and os.major(info.st_rdev) == 10 and os.minor(info.st_rdev) == 200
-        add("tun_device", valid, "valid TUN device (10:200)" if valid else f"{tun_path} is not the TUN character device (10:200)")
+        if not valid:
+            raise PermissionError(f"{tun_path} is not the TUN character device (10:200)")
+        fd = os.open(tun_path, os.O_RDWR | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0))
+        os.close(fd)
+        add("tun_device", True, "TUN device node is valid and can be opened")
     except OSError as exc:
         add("tun_device", False, str(exc))
 
-    commands = {name: which(name) for name in ("nft", "ip")}
+    if which is None:
+        commands = {name: shutil.which(name, path=TRUSTED_EXECUTABLE_PATH) for name in ("nft", "ip")}
+    else:
+        commands = {name: which(name) for name in ("nft", "ip")}
     for name, path in commands.items():
-        add(f"command_{name}", path is not None, f"found {path}" if path else f"{name} not found in PATH")
+        add(f"command_{name}", path is not None, f"found {path}" if path else f"{name} not found in trusted executable locations")
 
     def query(argv: Sequence[str], input_text: str | None = None) -> subprocess.CompletedProcess[str]:
-        return runner(list(argv), input=input_text, capture_output=True, text=True, timeout=5,
-                      check=False, env={"PATH": os.environ.get("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"), "LC_ALL": "C"})
+        return runner(
+            list(argv), input=input_text, capture_output=True, text=True, timeout=5,
+            check=False, env={"PATH": TRUSTED_EXECUTABLE_PATH, "LC_ALL": "C"},
+        )
 
     if commands["ip"]:
         try:
@@ -132,11 +161,12 @@ def run_linux_preflight(
         add("iproute2", False, "iproute2 is required")
 
     if commands["nft"] and mount is not None and relative:
-        probe_table = f"ntap_preflight_{uid}_{os.getpid()}"
+        probe_table = f"ntap_pf_{uid}_{os.getpid()}_{uuid4().hex}"
         script = (
             f"add table inet {probe_table}\n"
             f"add chain inet {probe_table} output {{ type route hook output priority mangle; policy accept; }}\n"
-            f'add rule inet {probe_table} output socket cgroupv2 level {level} "{relative}" meta l4proto udp counter\n'
+            f"add rule inet {probe_table} output socket cgroupv2 level {level} "
+            f"{_nft_string(relative)} meta l4proto udp counter\n"
         )
         try:
             version = query([commands["nft"], "--version"])
