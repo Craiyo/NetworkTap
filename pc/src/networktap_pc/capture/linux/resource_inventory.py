@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import os
 import re
-from typing import Any
+import shutil
+import subprocess
+from typing import Any, Callable
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +132,35 @@ def parse_resource_inventory(
         routing_tables=frozenset(routing_tables),
         rule_priorities=frozenset(priorities),
         fwmark_rules=tuple(marks),
+    )
+
+
+def read_resource_inventory(
+    *,
+    which: Callable[[str], str | None] = shutil.which,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
+) -> ResourceInventory:
+    """Collect live resource snapshots using read-only JSON queries."""
+    ip, nft = which("ip"), which("nft")
+    if not ip or not nft:
+        raise RuntimeError("both iproute2 (ip) and nftables (nft) are required")
+
+    def query(argv: list[str]) -> str:
+        result = runner(
+            argv, capture_output=True, text=True, timeout=5, check=False,
+            env={"PATH": os.environ.get("PATH", "/usr/sbin:/usr/bin:/sbin:/bin"), "LC_ALL": "C"},
+        )
+        if result.returncode != 0:
+            raise RuntimeError(f"read-only inventory command failed: {argv[1:]}: {result.stderr.strip()}")
+        return result.stdout
+
+    return parse_resource_inventory(
+        links_json=query([ip, "-j", "link", "show"]),
+        nft_tables_json=query([nft, "-j", "list", "tables"]),
+        rules4_json=query([ip, "-j", "-4", "rule", "show"]),
+        rules6_json=query([ip, "-j", "-6", "rule", "show"]),
+        routes4_json=query([ip, "-j", "-4", "route", "show", "table", "all"]),
+        routes6_json=query([ip, "-j", "-6", "route", "show", "table", "all"]),
     )
 
 
