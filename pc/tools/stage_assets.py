@@ -44,7 +44,7 @@ def main() -> int:
             if relative_path.suffix.lower() == ".json":
                 # Normalize Git-for-Windows CRLF checkout conversion to the
                 # canonical LF bytes recorded by the Android asset manifest.
-                payload = payload.replace(b"\\r\\n", b"\\n")
+                payload = payload.replace(b"\r\n", b"\n")
             if len(payload) != entry.get("size") or hashlib.sha256(payload).hexdigest() != entry.get("sha256"):
                 raise SystemExit(f"Source asset integrity failure: {relative}")
             target = staging / relative_path
