@@ -237,3 +237,15 @@ def test_close_detailed_reports_incomplete_processor_finalization() -> None:
     assert result.finalized is False
     assert result.failed is True
     assert errors == [("flow", "incomplete_stream")]
+
+
+def test_default_strict_processor_rejects_invalid_fragment_and_retains_packet_token() -> None:
+    sessions = PerFlowRelaySessions()
+    invalid = _photon_fragment(90, 3, 0, b"ab")
+    with pytest.raises(RelayFlowError, match="raw forwarding is prohibited"):
+        sessions.process_correlated(
+            "strict-flow", direction="client_to_upstream", payload=invalid, token="invalid-fragment"
+        )
+    result = sessions.close_detailed("strict-flow")
+    assert result.failed is True
+    assert result.pending_tokens == ("invalid-fragment",)
