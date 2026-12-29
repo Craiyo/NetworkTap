@@ -168,9 +168,9 @@ def parse_ownership_manifest(raw: str | bytes) -> OwnershipManifest:
     for step in ("ipv4_route_added", "ipv6_route_added"):
         if step in steps and "tun_configured" not in steps:
             raise ValueError("policy routes cannot be owned before TUN configuration")
-    for step in ("ipv4_rule_added", "ipv6_rule_added"):
-        if step in steps and "ipv4_route_added" not in steps:
-            raise ValueError("policy rules cannot be owned before the IPv4 route")
+    for rule_step, route_step in (("ipv4_rule_added", "ipv4_route_added"), ("ipv6_rule_added", "ipv6_route_added")):
+        if rule_step in steps and route_step not in steps:
+            raise ValueError(f"{rule_step} cannot be owned before {route_step}")
 
     return OwnershipManifest(
         session_id=session_id,
