@@ -249,3 +249,17 @@ def test_default_strict_processor_rejects_invalid_fragment_and_retains_packet_to
     result = sessions.close_detailed("strict-flow")
     assert result.failed is True
     assert result.pending_tokens == ("invalid-fragment",)
+
+
+def test_correlated_processor_creation_failure_returns_packet_token_on_close() -> None:
+    def factory(_key: str) -> FakeProcessor:
+        raise RuntimeError("processor unavailable")
+
+    sessions = PerFlowRelaySessions(processor_factory=factory)
+    with pytest.raises(RelayFlowError, match="processor"):
+        sessions.process_correlated(
+            "flow", direction="client_to_upstream", payload=b"opaque", token="unprocessed-packet"
+        )
+    result = sessions.close_detailed("flow")
+    assert result.failed is True
+    assert result.pending_tokens == ("unprocessed-packet",)
