@@ -113,7 +113,7 @@ class LinuxTunDevice:
         try:
             request = struct.pack("16sH", self.name.encode("ascii"), _IFF_TUN | _IFF_NO_PI)
             response = fcntl.ioctl(fd, _TUNSETIFF, request)
-            self.name = response[:16].split(b"\\0", 1)[0].decode("ascii")
+            self.name = response[:16].split(b"\0", 1)[0].decode("ascii")
         except Exception:
             os.close(fd)
             raise
