@@ -19,7 +19,7 @@ The first PC core package is a source-level extraction from the Android-bundled 
 | `core/relay/event_bridge.py` | `android/phoneradar_app/ass_radar/relay/event_bridge.py` |
 | `core/relay/processor.py` | `android/phoneradar_app/ass_radar/relay/processor.py` |
 
-The only systematic source transformation during extraction was changing internal imports from `ass_radar.*` to `networktap_pc.core.*`. The implementation remains Python and retains the existing packet parsing, decryption, relay, and event logic.
+For the Photon, relay, product-event, and player-position modules, the extraction changed internal imports from `ass_radar.*` to `networktap_pc.core.*`. `core/events.py` is a small PC-side adaptation: the Android file references an `event_path_stats` module that is absent from the Android Python source manifest, so the PC copy keeps the event model and bus API while implementing self-contained publication counters. The protocol parsing, decryption, relay, and event-bridge implementations otherwise remain source-derived.
 
 ## Deliberately not extracted yet
 
