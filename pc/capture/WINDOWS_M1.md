@@ -1,19 +1,27 @@
 # Windows M1 — WinDivert process-scoped observation
 
-The Windows capture prototype uses WinDivert FLOW and NETWORK layers through PyDivert. WinDivert FLOW events expose a process ID and the local/remote 5-tuple; NETWORK packets do not expose a PID. The ProcessFlowTable correlates the two using a normalized, bidirectional tuple, with bounded entries and expiration.
+The Windows capture prototype uses WinDivert FLOW and NETWORK layers through PyDivert. FLOW events expose a process ID and local/remote 5-tuple; NETWORK packets do not expose a PID.
 
-WindowsUdpFlowMonitor opens:
+## Current capture design
 
-- A FLOW handle filtered to the selected PID and UDP, with SNIFF and RECV_ONLY.
-- A NETWORK UDP handle in SNIFF mode. Each packet is parsed and delivered to the callback only when its 5-tuple maps to the selected PID.
+`WindowsUdpFlowMonitor` opens:
 
-Both handles are observational: SNIFF means packets continue through the normal Windows network stack. The FLOW handle is receive-only. No packet is dropped, rewritten, reinjected, or redirected by this increment.
+- One FLOW handle filtered to the selected PID and UDP, with SNIFF and RECV_ONLY.
+- One NETWORK SNIFF handle per established selected-process UDP flow. Each NETWORK handle has an exact, bidirectional 5-tuple filter containing both endpoint addresses and UDP ports.
 
-## Important limitation
+The previous broad NETWORK `udp` sniffer has been removed. Nonmatching UDP packets are filtered at the WinDivert NETWORK layer and are not delivered to NetworkTap's user-space receive loop. A second packet-key comparison is performed before invoking the callback. The active per-flow handle count is bounded (default 128), and FLOW deletion closes the matching handle.
 
-WinDivert's NETWORK layer has no process ID. The NETWORK sniffer therefore sees UDP packets at the driver boundary and discards unrelated packets after 5-tuple lookup in user space. Only packets attributed to the selected PID are passed to NetworkTap's callback. This is not yet the final low-overhead, strictly process-scoped capture design; dynamic 5-tuple filter management or another validated strategy is needed before claiming that unrelated UDP is not observed at all.
+Both FLOW and NETWORK handles are observational: SNIFF means packets continue through the normal Windows network stack. No packet is dropped, rewritten, reinjected, or redirected by this increment.
 
-The FLOW-to-NETWORK association has a lifecycle race: a NETWORK packet may arrive before the corresponding FLOW event is consumed, or after a process exits. Unknown flows are ignored (fail closed). A production implementation must additionally validate the PID's executable identity and process lifetime, handle event loss, and test rapid process/flow churn.
+## Remaining limitations
+
+- **First-packet race:** WinDivert FLOW notifications and NETWORK packets are separate streams. The first packet can pass before the FLOW event is processed and its exact NETWORK handle is opened. This prototype is a sniffer, so the packet is not delayed or lost from the normal network stack; it may simply not be observed by NetworkTap.
+- **FLOW history:** WinDivert FLOW handles cannot report flow events that occurred before the handle was opened. Start capture before the game creates its UDP flows.
+- **Tuple identity:** NETWORK filters match the 5-tuple, not a PID. The PID association comes from the FLOW event that caused the handle to be opened. Tuple reuse and unusual shared-socket cases still require live Windows validation.
+- **Capacity:** when the configured active-flow limit is reached, additional flows are ignored rather than widening the filter.
+- **Driver/runtime validation:** CI uses fake handles and validates filter construction/lifecycle. It does not prove that a live WinDivert driver accepts every generated IPv4/IPv6 filter on the target Windows installation.
+
+The filter builder uses WinDivert's documented IP/IPv6 address and UDP port filter fields. See the [WinDivert filter-language documentation](https://github.com/basil00/WinDivert/blob/master/doc/windivert.html#filter_language).
 
 ## Scope and safety
 
@@ -21,7 +29,7 @@ The FLOW-to-NETWORK association has a lifecycle race: a NETWORK packet may arriv
 - Optional dependency: `pip install -e ".[windows]"`.
 - This is an observation prototype, not the Photon relay or production scanner.
 - Do not use this module to modify or block traffic.
-- The desktop controller/UI, game executable discovery, flow-filter narrowing, UDP relay, and end-to-end Albion testing remain future work.
+- The UDP relay, reinjection, live Albion validation, UI, and installer remain future work.
 
 ## Manual smoke test
 
@@ -44,7 +52,6 @@ test, not the finished Albion radar. Stop with Ctrl+C. If PowerShell blocks
 activation, use the venv interpreter directly:
 `\.venv\Scripts\python.exe -m pip install -e ".[dev,windows]"`.
 
-The current monitor still has a known broad-observation limitation described
-above: unrelated UDP packets are sniffed by the NETWORK handle and discarded
-after tuple attribution. Do not interpret this prototype as strict
-kernel-level process-only capture.
+Start the monitor before launching or connecting the game so the FLOW handle
+can observe new UDP flows. The monitor now installs exact per-flow NETWORK
+filters instead of observing all host UDP packets.
