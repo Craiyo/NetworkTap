@@ -117,6 +117,9 @@ class ProcessFlowTable:
         destination_port: int,
     ) -> int | None:
         key = FlowKey.create(protocol, source_address, source_port, destination_address, destination_port)
+        return self.process_for_key(key)
+
+    def process_for_key(self, key: FlowKey) -> int | None:
         now = self._clock()
         self._purge(now)
         record = self._records.get(key)
