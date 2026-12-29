@@ -131,7 +131,7 @@ The relay pipeline should be transport-agnostic above the capture adapter:
 2. Resolve/create a flow object and its upstream UDP socket.
 3. Preserve direction and packet ordering for that flow.
 4. Pass payload bytes into the existing `RelayPhotonProcessor` using the matching direction.
-5. The current session manager returns each processor result in order (including an empty list while a fragment is incomplete or multiple payloads when emitted). The future capture adapter must retain the corresponding original packet handles and solve the exact delayed-fragment-to-output mapping before any divert/reinject path is enabled. Never forward a held original packet early or silently drop it.
+5. The session manager's `process_correlated()` accepts an opaque token for each intercepted packet and returns `(token, translated_payload)` outputs. Its correlator keys pending fragments by direction, Photon command channel, and start sequence; it mirrors Split-DH's duplicate-packet retention rule and validates output counts before releasing any token. The future capture adapter must retain the packet objects represented by those tokens and reconstruct each packet with the translated UDP payload, updated IP/UDP lengths, and recalculated checksums. Never forward a held original packet early or silently drop it.
 6. Publish normalized decrypted events through the existing event bridge/event bus.
 7. Convert accepted events into the existing bounded radar state and emit snapshots to the UI.
 8. On flow close, finalize processor state. If fragment/transport translation is incomplete or desynchronized, stop rewriting that flow and report a diagnostic; do not silently send an inconsistent stream.
